@@ -181,6 +181,7 @@ const FEAT={
  patro:[5,'🤝 Patrocínios','Empresas querem patrocinar a bateria. Veja as ofertas em Mais › Negócios.'],
  olheiro:[6,'🕵️ Olheiro de craques','Você ganhou um olheiro e 1 ticket grátis! Ele encontra ritmistas craques que dão bônus aos naipes. Veja em Equipe.'],
  rainha:[7,'👑 Rainha de bateria','A diretoria liberou a escolha da rainha de bateria. Ela traz fama e valoriza os patrocínios. Veja em Equipe.'],
+ vida:[9,'👛 Vida do mestre','Agora você pode usar o seu próprio dinheiro: fazer cursos, abrir sua escola de percussão e gravar no estúdio. Veja em Mais › Mestre.'],
  marca:[8,'🧒 Marcas e escolinha','Marcas de instrumentos podem te procurar, a escolinha foi liberada e agora você pode personalizar instrumentos e afinações (aba Bateria).']};
 const U=f=>!!(S.unlAll||S.unl[f]);
 function acoesLib(){return ACK.filter(a=>a==='ensaio'||a==='descanso'||(a==='peneira'&&U('peneira'))||(a==='quadra'&&U('shows'))||(a==='bossa'&&U('bossas')))}
@@ -250,7 +251,7 @@ function analise(){
  return {tec,ins,qt,bpm,bs,fis,q,risco,afm,npers,est:Math.min(10,9+q)};
 }
 function treinar(k,eff){const N=NAIPES.find(x=>x.k===k),n=S.naipes[k];const dn=dirNv(N.a)+dirNv('geral')*.3;
- n.tec+=(.45+dn*.3)*eff*R(.6,1.3)*(1-n.tec/108);n.inst-=S.marca?.22:.35}
+ n.tec+=(.45+dn*.3)*eff*R(.6,1.3)*(1-n.tec/108)*cb('perc');n.inst-=S.marca?.22:.35}
 function eff(){return (.35+S.energia/154)*(.6+S.moral/250)*(1+S.nv*.02)}
 
 /* ================= dia ================= */
@@ -270,6 +271,7 @@ function eventosDia(d){const ev=[];const x=dataDia(d);
 function stepDay(){
  if(!S||S.onb||S.troca||$('#modal').className!=='hide')return false;
  const d=S.dia,act=hojeAcao(d);
+ vidaDia();
  if(act==='desfile'){S.spd=0;desfile();return false}
  doAct(act,d);
  S.entros-=.35;
@@ -295,8 +297,8 @@ function doAct(a,d){
   if(S.caixa<c){k=.5;S.moral-=3;addLog('Sem verba: ensaio improvisado (rendeu metade).')}else S.caixa-=c;
   const m=(a==='tecnico'?1.6:1)*k*e;
   NAIPES.forEach(N=>treinar(N.k,m));
-  S.entros+=(2.4+dirNv('geral')*.7)*m*(1-S.entros/112);
-  S.bossas.forEach(b=>b.d+=2.2*m*(1-b.d/115));
+  S.entros+=(2.4+dirNv('geral')*.7)*m*(1-S.entros/112)*cb('reg');
+  S.bossas.forEach(b=>b.d+=2.2*m*(1-b.d/115)*cb('arr',.12));
   S.energia-=cen('chuva')?17:14;S.moral-=1;S.tot.ensaios++;inc('ensaios');ganhaXP(4);
   if(a==='tecnico'){S.fama+=3;S.pres+=2;const an=analise();const u=registraTeste('Ensaio técnico');const est=r1(u.m);
    addLog(`Ensaio técnico no Anhembi! Jurados estimam ${f1(est)}.`);
@@ -305,15 +307,15 @@ function doAct(a,d){
  }else if(a==='bossa'){
   if(!S.bossas.length){S.energia+=8;addLog('Sem bossas criadas, ensaio de bossa virou descanso.');return}
   const c=Math.round(custoEnsaio()*.6);let k=1;if(S.caixa<c)k=.5;else S.caixa-=c;
-  S.bossas.forEach(b=>b.d+=(10/Math.sqrt(S.bossas.length))*e*k*(1-b.d/112));
+  S.bossas.forEach(b=>b.d+=(10/Math.sqrt(S.bossas.length))*e*k*(1-b.d/112)*cb('arr',.12));
   S.entros+=1*e;S.energia-=12;inc('bossa');ganhaXP(4);addLog('Ensaio de bossas: domínio subiu.');
  }else if(a==='descanso'){S.energia+=24;S.moral+=3;inc('descanso');addLog('Dia de descanso. ⚡ recuperada.')}
  else if(a==='peneira'){peneira();S.energia-=4;inc('peneira');ganhaXP(3)}
  else if(a==='quadra'){const h=P(S.lig.filter((x,i)=>i!==S.esc));const f=R(.8,2)*(1+(S.rainha?S.rainha.m*.1:0));
-  S.fama+=f*(cen('tv')?1.5:1);S.moral+=4;S.energia-=9;S.entros+=1;S.pres+=.5;S.tot.quadras++;inc('quadras');ganhaXP(5);
+  S.fama+=f*(cen('tv')?1.5:1)*cb('mid');S.moral+=4;S.energia-=9;S.entros+=1;S.pres+=.5;S.tot.quadras++;inc('quadras');ganhaXP(5);
   addLog(`Show gratuito na quadra da ${h.n}. ⭐+${f1(f)}`);
   if(Math.random()<.25&&S.convites.length<3){novoConvite();addLog('Um contratante viu e mandou convite!')}}
- else if(a==='show'){const sh=S.agenda.find(x=>x.dia===d);S.caixa+=sh.cache;S.fama+=sh.fama*(cen('tv')?1.5:1);S.energia-=18;S.moral+=3;S.entros+=1.5;S.pres+=1;
+ else if(a==='show'){const sh=S.agenda.find(x=>x.dia===d);S.caixa+=sh.cache;S.fama+=sh.fama*(cen('tv')?1.5:1)*cb('mid');S.energia-=18;S.moral+=3;S.entros+=1.5;S.pres+=1;
   S.tot.shows++;inc('shows');ganhaXP(8);NAIPES.forEach(N=>S.naipes[N.k].inst-=.3);addLog(`🎤 Show: ${sh.nome}. +${fmt(sh.cache)}`);toast(`+${fmt(sh.cache)} 🎤`)}
 }
 function inc(k){S.sem[k]=(S.sem[k]||0)+1;if(S.st&&['ensaios','shows','quadras'].includes(k))S.st[k]=(S.st[k]||0)+1}
@@ -339,7 +341,7 @@ function ofertaPatro(){const v=Math.round((150+S.fama*35)*(GM[G()]*.7+.3)*(1+(S.
  S.ofPatro.push({nome,v,sem:RI(4,10),fm:Math.max(0,Math.round(S.fama-RI(3,15)))});addMail('🤝 '+nome,'Proposta de patrocínio',`${fmt(v)} por semana. Veja em Mais › Negócios.`)}
 function ofertaMarca(){const o={nome:P(MARCAS),desc:RI(10,35),bon:RI(3,10),fm:Math.round(S.fama*R(.6,1))};S.ofMarca.push(o);addMail('🥁 '+o.nome,'Parceria de instrumentos',`${o.desc}% de desconto e instrumentos melhores. Exige fama ${o.fm}. Veja em Mais › Negócios.`)}
 function semana(){
- let gasto=0;Object.values(S.dirs).forEach(x=>gasto+=x.sal);if(S.rainha)gasto+=S.rainha.cache;gasto+=S.escolinha*350;
+ let gasto=0;Object.values(S.dirs).forEach(x=>gasto+=x.sal*(1-cv('gest')*.06));gasto=Math.round(gasto);vidaSemana();if(S.rainha)gasto+=S.rainha.cache;gasto+=S.escolinha*350;
  S.caixa-=gasto;const sal=salario();S.bolso+=sal;
  let rec=0;S.patro=S.patro.filter(p=>{if(S.fama<p.fm){S.pres-=3;addMail('💔 '+p.nome,'Contrato rompido',`Sua fama caiu abaixo de ${p.fm}.`);return false}S.caixa+=p.v;rec+=p.v;p.sem--;return p.sem>0});
  if(S.rainha){S.fama+=S.rainha.m*.25;S.pres+=S.rainha.m*.2}
@@ -534,6 +536,47 @@ function telaTroca(){const g=S.trocaG||0;const tr=S.troca;
  return `<div style="padding:22px 0 4px"><h2 style="margin:4px 0">🏫 Escolha sua próxima escola</h2><p class="mut">Carnaval ${S.ano+(tr.mid?0:1)} · ⭐ fama ${Math.round(S.fama)} · 📨 = fez proposta</p></div>
  <div class="tabs">${GRUPOS.map((n,k)=>`<button class="${g===k?'on':''}" data-a="tG" data-p="${k}">${n}</button>`).join('')}</div><div class="list">${l}</div>`}
 
+/* ================= vida do mestre ================= */
+const CURSOS={
+ reg:['🎼 Regência','Entrosamento sobe 10% mais rápido por nível.'],
+ perc:['🥁 Percussão avançada','Técnica dos naipes sobe 10% mais rápido por nível.'],
+ arr:['✨ Arranjo e bossas','Domínio das bossas sobe 12% mais rápido por nível.'],
+ gest:['📊 Gestão de carnaval','Salários dos diretores 6% mais baratos por nível.'],
+ mid:['🎙️ Comunicação e mídia','Fama ganha em shows e quadras +10% por nível.']};
+const CPRECO=[3000,9000,25000], CDIAS=[10,14,21];
+const cv=k=>(S.cursos&&S.cursos[k])||0;
+const cb=(k,p)=>1+cv(k)*(p||.1);
+const GRAVS={
+ aula:['📹 Videoaulas no YouTube',2500,7,150,0,1],
+ curso:['💻 Curso online de bateria',9000,14,450,25,2],
+ album:['💿 Álbum da bateria',18000,21,800,40,5],
+ clipe:['🎬 Clipe com artista famoso',30000,21,1300,60,8]};
+const escPrecoUp=()=>[20000,15000,30000,55000,90000][(S.escP&&S.escP.nv)||0];
+function vidaDia(){S.dt=(S.dt||0)+1;
+ if(S.curso&&S.dt>=S.curso.fim){const k=S.curso.k;S.cursos=S.cursos||{};S.cursos[k]=(S.cursos[k]||0)+1;S.curso=null;ganhaXP(25);
+  addMail('🎓 Formação',`Curso concluído: ${CURSOS[k][0]} ${cv(k)}`,CURSOS[k][1]);toast(`🎓 ${CURSOS[k][0]} nível ${cv(k)}!`);checkConq()}
+ (S.gravs||[]).forEach(g=>{if(!g.lanc&&S.dt>=g.fim){g.lanc=1;const G_=GRAVS[g.k];S.fama+=G_[5];addMail('🎧 Estúdio',`Lançado: ${G_[0]}`,`Já está gerando renda para o seu bolso toda semana. ⭐+${G_[5]}`);toast(`🎧 Lançamento: ${G_[0]}`)}})}
+function vidaSemana(){let r=0;const ep=S.escP;
+ if(ep){const cap=ep.nv*20;ep.al=Math.min(cap,ep.al+RI(0,2)+Math.floor(S.fama/40));const v=ep.al*45-ep.nv*200;S.bolso+=v;r+=v;
+  if(Math.random()<.04*ep.nv){const x=Math.random(),rr=x<.05?2:x<.3?1:0;const N=P(NAIPES);S.craques.push({nome:nomeP(),nk:N.k,naipe:N.n,r:rr});if(rr>=2&&S.st)S.st.epico=1;
+   if(S.craques.length>12){S.craques.sort((a,b)=>b.r-a.r);S.craques.pop()}addMail('🏫 Sua escola de percussão','Talento revelado!',`Um aluno virou ritmista ${RAR[rr]} de ${N.n.toLowerCase()} e já está na sua bateria.`)}}
+ S.gravs=(S.gravs||[]).filter(g=>{if(!g.lanc)return true;const v=Math.round(g.r);S.bolso+=v;r+=v;g.r*=.95;return g.r>=25});
+ if(r)addLog(`👛 Negócios pessoais: ${r>=0?'+':''}${fmt(r)} no bolso.`)}
+function tMestre(){
+ if(!U('vida'))return lock('Vida do mestre','vida');
+ let h=`<div class="card"><h3>👛 Seu bolso: ${fmt(S.bolso)}</h3><p class="mut" style="margin:0">Dinheiro seu, separado da verba da bateria. Vem do salário, prêmios e dos seus negócios.</p></div>`;
+ h+=`<div class="card"><h3>🎓 Formação</h3>${S.curso?`<p>Cursando <b>${CURSOS[S.curso.k][0]} ${cv(S.curso.k)+1}</b>: faltam ${Math.max(0,S.curso.fim-(S.dt||0))} dias.</p>`:'<p class="mut" style="margin-top:0">Um curso por vez. Os bônus valem para sempre, em qualquer escola.</p>'}
+ ${Object.keys(CURSOS).map(k=>{const l=cv(k);return `<div class="row sp" style="margin:8px 0"><div><b>${CURSOS[k][0]}</b> <span class="r3">${'★'.repeat(l)}${'☆'.repeat(3-l)}</span><br><span class="mut">${CURSOS[k][1]}</span></div>${l>=3?'<span class="mut">máx.</span>':`<button class="sm b2" data-a="curso" data-p="${k}" ${S.curso||S.bolso<CPRECO[l]?'disabled':''}>${kfmt(CPRECO[l])} · ${CDIAS[l]}d</button>`}</div>`}).join('')}</div>`;
+ const ep=S.escP;
+ h+=`<div class="card"><h3>🏫 Sua escola de percussão</h3>${ep?`<p style="margin-top:0">Nível <b>${ep.nv}/5</b> · <b>${ep.al}</b>/${ep.nv*20} alunos<br><span class="mut">Renda: ${fmt(ep.al*45-ep.nv*200)}/semana · chance de revelar talento ${ep.nv*4}%/semana</span></p>`:'<p class="mut" style="margin-top:0">Abra sua própria escola de percussão. Os alunos pagam mensalidade e, às vezes, um deles vira craque na sua bateria. Quanto mais fama, mais alunos.</p>'}
+ ${!ep||ep.nv<5?`<button class="b2" style="width:100%" data-a="escP" ${S.bolso<escPrecoUp()?'disabled':''}>${ep?'Ampliar':'Abrir escola'} (${fmt(escPrecoUp())})</button>`:'<p>Nível máximo!</p>'}</div>`;
+ h+=`<div class="card"><h3>🎧 Estúdio e gravações</h3><p class="mut" style="margin-top:0">Gaste do bolso, espere a produção e receba renda toda semana (que diminui aos poucos). Cada projeto uma vez por temporada.</p>
+ ${Object.keys(GRAVS).map(k=>{const g=GRAVS[k];const ativo=(S.gravs||[]).find(x=>x.k===k&&!x.lanc);const feito=(S.gravAno||{})[k]===S.ano;
+  return `<div class="row sp" style="margin:8px 0"><div><b>${g[0]}</b><br><span class="mut">${fmt(g[1])} · ${g[2]} dias · ~${fmt(g[3])}/sem${g[4]?' · exige ⭐'+g[4]:''}${g[5]?' · ⭐+'+g[5]:''}</span></div>${ativo?`<span class="mut">${Math.max(0,ativo.fim-(S.dt||0))}d</span>`:feito?'<span class="mut">feito</span>':`<button class="sm b2" data-a="grav" data-p="${k}" ${S.bolso<g[1]||S.fama<g[4]?'disabled':''}>Produzir</button>`}</div>`}).join('')}
+ ${(S.gravs||[]).filter(x=>x.lanc).length?'<p class="mut"><b>Rendendo agora:</b> '+S.gravs.filter(x=>x.lanc).map(x=>`${GRAVS[x.k][0]} ${fmt(x.r)}/sem`).join(' · ')+'</p>':''}</div>`;
+ return h;
+}
+
 /* ================= conquistas ================= */
 const CONQ=[
  ['primeiroShow','🎤 Primeiro show pago',()=>S.tot.shows>=1],['show20','💼 20 shows pagos',()=>S.tot.shows>=20],
@@ -544,7 +587,7 @@ const CONQ=[
  ['dez','💯 Gabarito na bateria',()=>S.tot.dez>=1],['melhor','🏅 Melhor bateria',()=>S.tot.melhor>=1],
  ['sobe','⬆️ Subiu de grupo',()=>S.tot.subidas>=1],['rico','💰 100 mil no bolso',()=>S.bolso>=100000],
  ['dirs','👔 Diretoria completa',()=>Object.keys(S.dirs).length>=6],['nv10','🎖️ Nível 10',()=>S.nv>=10],
- ['streak7','🔥 7 dias seguidos jogando',()=>S.streak>=7],['bossa5','✨ 5 bossas',()=>S.bossas.length>=5],['ident','🎨 Marca registrada',()=>(S.ident||0)>=80],['pers7','🛠️ Todos os naipes personalizados',()=>NAIPES.every(N=>S.pers&&S.pers[N.k])],
+ ['streak7','🔥 7 dias seguidos jogando',()=>S.streak>=7],['bossa5','✨ 5 bossas',()=>S.bossas.length>=5],['ident','🎨 Marca registrada',()=>(S.ident||0)>=80],['pers7','🛠️ Todos os naipes personalizados',()=>NAIPES.every(N=>S.pers&&S.pers[N.k])],['doutor','🎓 Mestre formado (todos os cursos no máximo)',()=>Object.keys(CURSOS).every(k=>cv(k)>=3)],['empresa','🏫 Escola de percussão nível 5',()=>S.escP&&S.escP.nv>=5],['disco','💿 Álbum lançado',()=>(S.gravAno||{}).album!=null],
 ];
 function checkConq(){CONQ.forEach(([k,t,f])=>{if(!S.conq[k]&&f()){S.conq[k]=1;ganhaXP(30);toast('🏅 Conquista: '+t)}})}
 
@@ -602,6 +645,9 @@ const ACT={
  onb:p=>{S.onb+=(+p);if(S.onb<2)S.onb=2;if(S.onb>5){iniciarTemporada();return}save();render();scrollTo(0,0)},
  trocar:()=>{S=null;ON.step=1;render()},
  teste:()=>testeJurado(),
+ curso:p=>{const l=cv(p);if(S.curso||l>=3||S.bolso<CPRECO[l])return;S.bolso-=CPRECO[l];S.curso={k:p,fim:(S.dt||0)+CDIAS[l]};toast(`🎓 Matriculado em ${CURSOS[p][0]}`);render()},
+ escP:()=>{const c=escPrecoUp();if(S.bolso<c)return toast('Bolso insuficiente');S.bolso-=c;if(!S.escP){S.escP={nv:1,al:5};addMail('🏫 Sua escola de percussão','Escola aberta!','Os primeiros alunos já se matricularam.')}else S.escP.nv++;ganhaXP(20);checkConq();toast('🏫 Escola de percussão nível '+S.escP.nv);render()},
+ grav:p=>{const g=GRAVS[p];if(S.bolso<g[1]||S.fama<g[4])return;S.bolso-=g[1];S.gravAno=S.gravAno||{};S.gravAno[p]=S.ano;S.gravs=S.gravs||[];S.gravs.push({k:p,fim:(S.dt||0)+g[2],r:g[3]*(1+S.fama/200),lanc:0});toast(`🎧 Produção iniciada`);render()},
  afin:p=>{const [k,v]=p.split(':');if((S.afin[k]||'p')===v)return;const N=NAIPES.find(x=>x.k===k);const c=custoAfin(N);if(S.caixa<c)return toast('Verba insuficiente');S.caixa-=c;S.afin[k]=v;S.ident=Math.max(0,(S.ident||0)-2);toast(`${N.ic} ${N.n}: afinação ${AFIN[v].toLowerCase()}`);render()},
  pers:p=>{const N=NAIPES.find(x=>x.k===p);const c=custoPers(N);if(S.pers[p]||S.caixa<c)return toast('Verba insuficiente');S.caixa-=c;S.pers[p]=1;S.naipes[p].inst=C(S.naipes[p].inst+10,0,100);S.ident=C((S.ident||0)+4,0,100);ganhaXP(15);checkConq();toast(`🛠️ ${PERS[p]}!`);render()},
  bA:p=>{S.busca.a=p;render()},
@@ -777,8 +823,9 @@ function tEquipe(){
 }
 function tMais(){
  const sb=S.sub||'negocios';
- let h=`<div class="tabs">${[['negocios','💼 Negócios'],['carreira','🏆 Carreira'],['noticias','📰 Notícias']].map(t=>`<button class="${sb===t[0]?'on':''}" data-a="sub" data-p="${t[0]}">${t[1]}</button>`).join('')}</div>`;
+ let h=`<div class="tabs">${[['negocios','💼 Negócios'],['mestre','👛 Mestre'],['carreira','🏆 Carreira'],['noticias','📰 Notícias']].map(t=>`<button class="${sb===t[0]?'on':''}" data-a="sub" data-p="${t[0]}">${t[1]}</button>`).join('')}</div>`;
  if(sb==='carreira')return h+tCarreira();
+ if(sb==='mestre')return h+tMestre();
  if(sb==='noticias')return h+`<div class="card"><h3>📥 Todas as mensagens</h3>${S.inbox.map((m,i)=>`<div class="mail ${m.lida?'':'nl'}" data-a="mail" data-p="${i}"><span>${esc(m.de)} · ${dcur(Math.min(m.dia,DIAS))}</span><b>${esc(m.as)}</b></div>`).join('')||'<p class="mut">Vazia.</p>'}</div><div class="card log"><h3>📰 Diário da bateria</h3>${S.log.map(l=>`<div>${l}</div>`).join('')}</div>`;
  return h+tNegocios();
 }
