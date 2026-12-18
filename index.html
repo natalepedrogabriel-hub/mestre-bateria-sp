@@ -160,7 +160,7 @@ const E=()=>S.lig[S.esc];
 const G=()=>E().g;
 const dirNv=a=>S.dirs[a]?S.dirs[a].nv:0;
 const salario=()=>{const e=E();return e.g===0?400+e.f*25:e.g===1?250+e.f*5:0};
-const verba=()=>{const e=E();return e.g===0?e.f*650:e.g===1?e.f*160:e.f*25};
+const verba=()=>{const e=E();return Math.round((e.g===0?e.f*650:e.g===1?e.f*160:e.f*25)*(S.cen==='crise'?.7:1))};
 const custoEnsaio=()=>[1800,700,250][G()];
 const custoOlheiro=()=>Math.round(2500*GM[G()]+500);
 const maxBossas=()=>Math.min(5,1+Math.floor(S.nv/2));
@@ -213,12 +213,13 @@ function novoSamba(){const b=RI(139,149);return {nome:P(ENR)+' '+P(ENR2),bpm:b,l
 function objetivo(){const e=E();if(e.g===0){if(e.f>=88)return {t:'Ficar no Top 3',pos:3};if(e.f>=80)return {t:'Ficar no Top 6',pos:6};return {t:'Não cair (Top 12)',pos:12}}
  if(e.f>=64)return {t:'Subir de grupo (Top 2)',pos:2};return {t:'Ficar no Top 6',pos:6}}
 function iniciarTemporada(){
- S.onb=0;S.dia=1;novaSemanaMissoes();
+ S.onb=0;S.dia=1;novaSemanaMissoes();S.testes=0;S.ultTeste=null;S.st={fama0:S.fama};S.desafios=gerarDesafios();
+ if(S.cen)addMail('📰 Imprensa','Cenário da temporada: '+CENARIOS[S.cen][0],CENARIOS[S.cen][1]+(S.cen==='rival'?` A escola é a <b>${esc(S.lig[S.rival].n)}</b>.`:''));
  addMail('👔 Presidente',`Bem-vindo, mestre ${S.nome}!`,`A ${E().n} confia em você. Nosso objetivo neste carnaval: <b>${S.obj.t}</b>. O desfile é ${dstr(DIAS)}. Não me decepcione!`);
  if(!S.unlAll)addMail('🥁 Diretoria de harmonia','Primeiros passos','Nas primeiras semanas o foco é ensaiar e cuidar da energia da turma. Novas funções vão sendo liberadas semana a semana. Fique de olho no calendário e aqui na caixa de entrada.');
  addLog(`Mestre ${esc(S.nome)} assumiu a bateria da ${esc(E().n)}.`);
  save();render();
- modal(`<h2>🥁 Temporada ${S.ano}</h2><p>Samba-enredo: <b>"${esc(S.samba.nome)}"</b></p><p>🎯 ${S.obj.t}</p><p class="mut">Toque em <b>Avançar dia</b> ou em <b>⏩ Próximo compromisso</b> para o tempo passar.</p>`,[['Bora!',()=>loginDiario(),'b1']]);
+ modal(`<h2>🥁 Temporada ${S.ano}</h2><p>Samba-enredo: <b>"${esc(S.samba.nome)}"</b></p><p>🎯 ${S.obj.t}</p>${S.cen?`<p><b>${CENARIOS[S.cen][0]}</b><br><span class="mut">${CENARIOS[S.cen][1]}${S.cen==='rival'?' ('+esc(S.lig[S.rival].n)+')':''}</span></p>`:''}<p class="mut">Toque em <b>Avançar dia</b> ou em <b>⏩ Próximo compromisso</b> para o tempo passar.</p>`,[['Bora!',()=>loginDiario(),'b1']]);
 }
 
 /* ================= log / toast ================= */
@@ -235,7 +236,7 @@ function analise(){
  NAIPES.forEach(N=>{const n=S.naipes[N.k],id=N.id*sc;const bo=S.craques.filter(c=>c.nk===N.k).reduce((a,c)=>a+RB[c.r],0);
   const et=C(n.tec+bo,0,100),fill=Math.min(1,n.qtd/id);wt+=N.id;tec+=et*fill*N.id;ins+=n.inst*N.id;qt+=fill*N.id});
  tec/=wt;ins/=wt;qt/=wt;
- const bpm=Math.max(0,1-Math.abs(S.bpm-S.samba.bpm)/8);
+ const bpm=Math.max(0,1-Math.abs(S.bpm-S.samba.bpm)/(S.cen==='enredo'?5:8));
  const bs=C(S.bossas.reduce((a,b)=>a+b.o*b.d/100,0)/10,0,1);
  const fis=(S.energia+S.moral)/200;
  const q=.36*tec/100+.12*ins/100+.18*S.entros/100+.1*fis+.1*bpm+.14*bs;
@@ -257,15 +258,17 @@ function eventosDia(d){const ev=[];const x=dataDia(d);
  S.convites.filter(c=>c.dia===d).forEach(c=>ev.push(['✉️',`Convite a responder: ${esc(c.nome)}`]));
  if(x.getDate()===1&&verba()>0)ev.push(['💰','Verba mensal da escola']);
  if(d===42)ev.push(['👔','Reunião com o presidente']);
+ if(d===COPA)ev.push(['🏆','Copa de Baterias']);
  if(!S.unlAll)Object.values(FEAT).forEach(f=>{if(d===(f[0]-1)*7+1)ev.push(['🔓','Libera: '+f[1]])});
  return ev}
 function stepDay(){
- if(!S||S.onb||$('#modal').className!=='hide')return false;
+ if(!S||S.onb||S.troca||$('#modal').className!=='hide')return false;
  const d=S.dia,act=hojeAcao(d);
  if(act==='desfile'){S.spd=0;desfile();return false}
  doAct(act,d);
  S.entros-=.35;
  if(d===42)reuniao();
+ if(d===COPA)copa();
  if(dow(d)===6)semana();
  clampAll();
  S.dia++;
@@ -288,10 +291,10 @@ function doAct(a,d){
   NAIPES.forEach(N=>treinar(N.k,m));
   S.entros+=(2.4+dirNv('geral')*.7)*m*(1-S.entros/112);
   S.bossas.forEach(b=>b.d+=2.2*m*(1-b.d/115));
-  S.energia-=14;S.moral-=1;S.tot.ensaios++;inc('ensaios');ganhaXP(4);
-  if(a==='tecnico'){S.fama+=3;S.pres+=2;const an=analise();const est=r1(C(an.est+R(-.1,.1),8.5,10));
+  S.energia-=cen('chuva')?17:14;S.moral-=1;S.tot.ensaios++;inc('ensaios');ganhaXP(4);
+  if(a==='tecnico'){S.fama+=3;S.pres+=2;const an=analise();const u=registraTeste('Ensaio técnico');const est=r1(u.m);
    addLog(`Ensaio técnico no Anhembi! Jurados estimam ${f1(est)}.`);
-   S.spd=0;modal(`<h2>🏟️ Ensaio técnico no Anhembi</h2><p>A bateria passou pela avenida. Jurados convidados estimaram:</p><div class="nota gl">${f1(est)}</div><p class="mut">${dicas(an)}</p><p class="mut">Faltam ${DIAS-d} dias para o desfile.</p>`,[['Continuar']]);}
+   S.spd=0;modal(`<h2>🏟️ Ensaio técnico no Anhembi</h2><p>A bateria passou pela avenida. Jurados convidados estimaram:</p>${jurHtml(u.jur)}<div class="nota gl">${f1(est)}</div><p class="mut">${u.erros.join('<br>')}</p><p class="mut">${dicas(an)}</p><p class="mut">Faltam ${DIAS-d} dias para o desfile.</p>`,[['Continuar']]);}
   else addLog(`Ensaio feito (${fmt(c*k===c?c:0)}). Entrosamento ${Math.round(S.entros)}.`);
  }else if(a==='bossa'){
   if(!S.bossas.length){S.energia+=8;addLog('Sem bossas criadas, ensaio de bossa virou descanso.');return}
@@ -301,24 +304,24 @@ function doAct(a,d){
  }else if(a==='descanso'){S.energia+=24;S.moral+=3;inc('descanso');addLog('Dia de descanso. ⚡ recuperada.')}
  else if(a==='peneira'){peneira();S.energia-=4;inc('peneira');ganhaXP(3)}
  else if(a==='quadra'){const h=P(S.lig.filter((x,i)=>i!==S.esc));const f=R(.8,2)*(1+(S.rainha?S.rainha.m*.1:0));
-  S.fama+=f;S.moral+=4;S.energia-=9;S.entros+=1;S.pres+=.5;S.tot.quadras++;inc('quadras');ganhaXP(5);
+  S.fama+=f*(cen('tv')?1.5:1);S.moral+=4;S.energia-=9;S.entros+=1;S.pres+=.5;S.tot.quadras++;inc('quadras');ganhaXP(5);
   addLog(`Show gratuito na quadra da ${h.n}. ⭐+${f1(f)}`);
   if(Math.random()<.25&&S.convites.length<3){novoConvite();addLog('Um contratante viu e mandou convite!')}}
- else if(a==='show'){const sh=S.agenda.find(x=>x.dia===d);S.caixa+=sh.cache;S.fama+=sh.fama;S.energia-=18;S.moral+=3;S.entros+=1.5;S.pres+=1;
+ else if(a==='show'){const sh=S.agenda.find(x=>x.dia===d);S.caixa+=sh.cache;S.fama+=sh.fama*(cen('tv')?1.5:1);S.energia-=18;S.moral+=3;S.entros+=1.5;S.pres+=1;
   S.tot.shows++;inc('shows');ganhaXP(8);NAIPES.forEach(N=>S.naipes[N.k].inst-=.3);addLog(`🎤 Show: ${sh.nome}. +${fmt(sh.cache)}`);toast(`+${fmt(sh.cache)} 🎤`)}
 }
-function inc(k){S.sem[k]=(S.sem[k]||0)+1;checkMissoes()}
+function inc(k){S.sem[k]=(S.sem[k]||0)+1;if(S.st&&['ensaios','shows','quadras'].includes(k))S.st[k]=(S.st[k]||0)+1}
 function peneira(){
  const sc=SC[G()];const base=30+S.fama*.35+[15,8,0][G()]+S.escolinha*2;
  const nec=NAIPES.map(N=>({N,f:S.naipes[N.k].qtd/(N.id*sc)})).sort((a,b)=>a.f-b.f);
  let tot=0;
- nec.slice(0,3).forEach(({N,f})=>{if(f>=1.08)return;const n=S.naipes[N.k];const add=Math.max(1,Math.round(N.id*sc*R(.04,.1)*(1+S.fama/100)));
+ nec.slice(0,3).forEach(({N,f})=>{if(f>=1.08)return;const n=S.naipes[N.k];const add=Math.max(1,Math.round(N.id*sc*R(.04,.1)*(1+S.fama/100)*(cen('escassez')?.5:1)));
   const nt=C(base+R(-10,10),15,95);n.tec=(n.tec*n.qtd+nt*add)/(n.qtd+add);n.qtd+=add;tot+=add});
  addLog(tot?`Peneira: +${tot} ritmistas.`:'Peneira: bateria já está completa.');
 }
 function addMail(de,as,txt){S.inbox.unshift({de,as,txt,dia:S.dia,lida:false});S.inbox.length=Math.min(S.inbox.length,40)}
 function novoConvite(){const d=S.dia+RI(2,6);if(d>=DIAS-1||ET.includes(d)||S.agenda.find(a=>a.dia===d)||S.convites.find(c=>c.dia===d))return;
- const cache=Math.round((800+S.fama*90)*(GM[G()]*.6+.4)*R(.7,1.4)/50)*50;const nome=P(SHOWS);
+ const cache=Math.round((800+S.fama*90)*(GM[G()]*.6+.4)*R(.7,1.4)*(cen('boom')?1.4:1)/50)*50;const nome=P(SHOWS);
  S.convites.push({nome,dia:d,cache,fama:r1(R(.5,2.2))});
  addMail('📞 Contratante','Convite: '+nome,`Show em ${dstr(d)} por ${fmt(cache)}. Aceite ou recuse no Início ou no Calendário antes da data.`)}
 function checkUnlock(d){if(S.unlAll)return;Object.entries(FEAT).forEach(([k,f])=>{if(!S.unl[k]&&d>=(f[0]-1)*7+1){S.unl[k]=1;
@@ -350,7 +353,7 @@ function semana(){
 function mes(){const v=Math.round(verba()*(S.pres<35?.6:1));if(v>0){S.caixa+=v;addMail('💰 Tesouraria','Verba do mês',`+${fmt(v)} para a bateria${S.pres<35?' (cortada pela diretoria por insatisfação)':''}.`);toast(`💰 +${fmt(v)}`)}}
 function reuniao(){const p=S.pres;const t=p>=70?'Tô muito satisfeito, mestre. Continua assim!':p>=45?'Tá indo, mas quero ver mais resultado até o desfile.':'Tô preocupado. Se não melhorar, vamos ter que conversar sério.';
  addMail('👔 Presidente','Reunião de meio de temporada',t);S.spd=0;
- modalQ(`<h2>👔 Reunião com o presidente</h2><p>"${t}"</p><p class="mut">Satisfação ${Math.round(p)}/100 · Objetivo: ${S.obj.t} · Previsão ${f1(analise().est)}</p>`,[['Ok']])}
+ modalQ(`<h2>👔 Reunião com o presidente</h2><p>"${t}"</p><p class="mut">Satisfação ${Math.round(p)}/100 · Objetivo: ${S.obj.t}</p>`,[['Ok']])}
 
 /* ================= missões ================= */
 const MPOOL=[{k:'ensaios',t:'Faça {n} ensaios',a:2,b:4},{k:'shows',t:'Faça {n} show(s) pago(s)',a:1,b:2,q:'shows'},{k:'quadras',t:'Visite {n} quadra(s)',a:1,b:2,q:'shows'},
@@ -379,6 +382,13 @@ const EVENTOS=[
  ()=>{const v=Math.round((800+S.fama*30)/50)*50;return {t:'👕 Logo na camiseta',x:'Uma loja quer pôr a marca na camiseta de ensaio.',o:[[`Aceitar (+${fmt(v)})`,()=>{S.caixa+=v;S.fama-=1}],['Recusar',()=>{S.fama+=1}]]}},
  ()=>({t:'🍲 Feijoada da comunidade',x:'A feijoada da escola precisa da bateria no sábado.',o:[['Tocar',()=>{S.moral+=5;S.energia-=6;S.pres+=3}],['Não ir',()=>{S.pres-=4}]]}),
  ()=>{const c=Math.round(5*150*(G()?.6:1));return {t:'🚨 Roubo no barracão',x:'Levaram vários chocalhos.',o:[[`Repor (${fmt(c)})`,()=>{S.caixa-=c}],['Seguir sem',()=>{S.naipes.chocalho.qtd-=5}]]}},
+ ()=>{const r=P(S.lig.filter((e,i)=>e.g===G()&&i!==S.esc));return {t:'😤 Provocação',x:`O mestre da ${esc(r.n)} disse na TV que sua bateria é fraca.`,o:[['Responder à altura',()=>{if(Math.random()<.6){S.fama+=3;S.moral+=3;toast('Torcida amou 🔥')}else{S.fama-=4;toast('Pegou mal 😬')}}],['Ficar quieto',()=>{S.moral-=2;S.pres+=1}]]}},
+ ()=>{const c=Math.round(3000*(GM[G()]*.6+.4)/50)*50;const N=P(NAIPES);return {t:'🌟 Ritmista consagrado',x:`Um ritmista famoso de ${N.n.toLowerCase()} quer tocar com você.`,o:[[`Pagar luvas (${fmt(c)})`,()=>{S.caixa-=c;const r=Math.random()<.3?2:1;S.craques.push({nome:nomeP(),nk:N.k,naipe:N.n,r});if(r>=2&&S.st)S.st.epico=1;toast(RAR[r]+' contratado!')}],['Recusar',()=>{}]]}},
+ ()=>({t:'🧒 Escola mirim',x:'A escola mirim da comunidade pede instrumentos emprestados.',o:[['Emprestar',()=>{NAIPES.forEach(N=>S.naipes[N.k].inst-=3);S.pres+=3;S.fama+=2}],['Negar',()=>{S.pres-=2}]]}),
+ ()=>{const c=Math.round(1200*(GM[G()]*.6+.4)/50)*50;return {t:'🔇 Pane no som',x:'O som da quadra pifou no meio do ensaio.',o:[[`Alugar equipamento (${fmt(c)})`,()=>{S.caixa-=c;S.entros+=1}],['Ensaiar no gogó',()=>{S.entros-=2;S.moral+=2}]]}},
+ ()=>({t:'📰 Matéria no jornal',x:'Um jornal quer contar sua história de vida.',o:[['Dar entrevista',()=>{S.fama+=4;S.energia-=3}],['Recusar',()=>{}]]}),
+ ()=>{const c=Math.round(1500*(GM[G()]*.6+.4)/50)*50;return {t:'🩹 Lesão',x:'Seu melhor surdista se machucou jogando bola.',o:[[`Pagar fisioterapia (${fmt(c)})`,()=>{S.caixa-=c}],['Seguir sem ele',()=>{S.naipes.surdo.tec-=3}]]}},
+ ()=>{const ds=Object.values(S.dirs);if(!ds.length||S.dia<20)return null;const d=P(ds);const c=Math.round(1000*(GM[G()]*.6+.4));return {t:'👋 Aposentadoria',x:`${esc(d.nome)} (${AREAS[d.a]}) vai se aposentar.`,o:[[`Fazer homenagem (${fmt(c)})`,()=>{S.caixa-=c;S.moral+=6;delete S.dirs[d.a]}],['Só agradecer',()=>{S.moral+=1;delete S.dirs[d.a]}]]}},
  ()=>({t:'🎤 Puxador cobra',x:'O intérprete reclama que a bateria está abafando o canto.',o:[['Ajustar volume',()=>{S.entros+=2;S.fama-=.5}],['Bateria é o coração!',()=>{S.moral+=3;S.pres-=2}]]}),
 ];
 function evento(){for(let i=0;i<5;i++){const ev=P(EVENTOS)();if(ev){S.spd=S.spd;modal(`<h2>${ev.t}</h2><p>${ev.x}</p>`,ev.o.map(o=>[o[0],()=>{o[1]();clampAll();save();render()}]));return}}}
@@ -387,17 +397,12 @@ function evento(){for(let i=0;i<5;i++){const ev=P(EVENTOS)();if(ev){S.spd=S.spd;
 function notaQ(f,bonus){return C(r1(9+f/100+bonus+R(-.12,.07)),8,10)}
 function somaQ(ns){const s=[...ns].sort((a,b)=>a-b);return r1(s[1]+s[2]+s[3])}
 function desfile(){
- const an=analise();const erros=[];
- const jur=[0,1,2,3].map(j=>{let n=9+an.q+R(-.06,.06);
-  S.bossas.forEach(b=>{if(Math.random()<b.o*(1-b.d/100)*.07){const p=r1(R(.1,.3));n-=p;erros.push(`Jurado ${j+1}: erro na "${b.nome}" (-${f1(p)})`)}});
-  if(S.energia<35&&Math.random()<.35){n-=.1;erros.push(`Jurado ${j+1}: bateria atravessou de cansaço (-0,1)`)}
-  if(an.bpm<.5&&Math.random()<.5){n-=.1;erros.push(`Jurado ${j+1}: andamento incompatível com o samba (-0,1)`)}
-  return C(r1(n),8,10)});
+ const an=analise();const {jur,erros}=notasBateria(an);S.st.cx=S.caixa;
  const res={};
  [0,1,2].forEach(g=>{
   res[g]=S.lig.map((e,i)=>({i,e})).filter(o=>o.e.g===g).map(({i,e})=>{
    let q=[];if(i===S.esc){const bb=(an.q-.75)*.25;q.push(jur);for(let k=1;k<9;k++)q.push([0,1,2,3].map(()=>notaQ(e.f,(k<=2?bb:bb*.3)+S.pres/2000)))}
-   else{const bq=C(e.f/100*.92+R(-.06,.05),0,1);q.push([0,1,2,3].map(()=>C(r1(9+bq+R(-.06,.06)),8,10)));for(let k=1;k<9;k++)q.push([0,1,2,3].map(()=>notaQ(e.f,0)))}
+   else{const ef=e.f+(cen('rival')&&i===S.rival?6:0);const bq=C(ef/100*.92+R(-.06,.05),0,1);q.push([0,1,2,3].map(()=>C(r1(9+bq+R(-.06,.06)),8,10)));for(let k=1;k<9;k++)q.push([0,1,2,3].map(()=>notaQ(ef,0)))}
    const sq=q.map(somaQ);return {i,n:e.n,q,sq,tot:r1(sq.reduce((a,b)=>a+b,0)),bat:sq[0]}}).sort((a,b)=>b.tot-a.tot||b.bat-a.bat)});
  apur={step:0,jur,erros,res,g:G(),an};
  showApur();
@@ -406,7 +411,7 @@ function showApur(){
  const a=apur;const kept=[...a.jur].sort((x,y)=>x-y)[0];let ki=a.jur.indexOf(kept);
  if(a.step<=4){
   const cells=a.jur.map((n,i)=>`<div class="${a.step>4&&i===ki?'x':''}">${i<a.step?f1(n):'?'}<small>Jurado ${i+1}</small></div>`).join('');
-  const sum=a.step===4?`<p>Menor nota descartada (${f1(kept)}). Total bateria: <b>${f1(somaQ(a.jur))}</b> / 30</p>${a.erros.length?'<p class="mut">'+a.erros.map(esc).join('<br>')+'</p>':'<p class="mut">Desfile limpo, sem erros! 👏</p>'}`:'';
+  const sum=a.step===4?`<p>Menor nota descartada (${f1(kept)}). Total bateria: <b>${f1(somaQ(a.jur))}</b> / 30</p>${a.erros.length?'<p class="mut">'+a.erros.join('<br>')+'</p>':'<p class="mut">Desfile limpo, sem erros! 👏</p>'}`:'';
   modal(`<h2>📋 Apuração — Quesito Bateria</h2><p class="mut">${esc(E().n)} · ${GRUPOS[a.g]} ${S.ano}</p><div class="jur">${cells}</div>${sum}`,
    [[a.step<4?'Abrir próxima nota 🥁':'Ver resultado final 🏆',()=>{a.step++;showApur()},'b1']],true);return}
  const L=a.res[a.g];const pos=L.findIndex(o=>o.i===S.esc)+1;
@@ -431,13 +436,15 @@ function fimTemporada(pos){
  const okObj=pos<=S.obj.pos;S.pres+=okObj?20:-25;msgs.push(okObj?`✅ Objetivo cumprido (${S.obj.t}).`:`❌ Objetivo não cumprido (${S.obj.t}).`);
  ganhaXP(60+Math.max(0,(n-pos))*10);
  S.hist.unshift({ano:S.ano,esc:E().n,g,pos,bat:bt,tot:me.tot});
+ S.st.bat=bt;S.st.pos=pos;let dok=0;(S.desafios||[]).forEach(dd=>{if(desafioOk(dd)){dok++;const pr=Math.round(3000*GM[g]+1500);S.bolso+=pr;ganhaXP(40);msgs.push(`🏅 Desafio cumprido: ${dd.t} (+${fmt(pr)})`)}else msgs.push(`▫️ Desafio perdido: ${dd.t}`)});
+ if(dok===3&&S.desafios.length===3){S.tickets+=2;msgs.push('🎁 Todos os desafios: +2 🎟️')}
  const dem=S.pres<20;
  if(dem)msgs.push('🚪 A diretoria decidiu não renovar com você.');
  const props=propostas(dem);
  checkConq();
  const ops=[];if(!dem)ops.push([`Ficar na ${E().n}`,()=>novaTemporada(S.esc),'b1']);
- props.forEach(i=>{const e=S.lig[i];ops.push([`Ir para ${e.n} (${GRUPOS[e.g]})`,()=>novaTemporada(i),'b2'])});
- if(!ops.length){const ii=S.lig.map((e,k)=>k).filter(k=>S.lig[k].g===2&&k!==S.esc);const j=P(ii);ops.push([`Recomeçar na ${S.lig[j].n}`,()=>novaTemporada(j)])}
+ props.forEach(i=>{const e=S.lig[i];ops.push([`📨 Proposta: ${e.n} (${GRUPOS[e.g]})`,()=>novaTemporada(i),'b2'])});
+ ops.push(['🏫 Ver todas as escolas',()=>{S.troca={dem,props,mid:false};S.trocaG=G();save();render();scrollTo(0,0)}]);
  modal(`<h2>🎊 Fim do Carnaval ${S.ano}</h2><p>${msgs.join('<br>')}</p><p>⭐ Fama: ${df>=0?'+':''}${df} → <b>${Math.round(S.fama)}</b></p>${props.length?'<p><b>📨 Propostas recebidas:</b></p>':''}`,ops,true);
  save();
 }
@@ -447,17 +454,78 @@ function propostas(dem){
  return c.sort(()=>Math.random()-.5).slice(0,Math.min(3,c.length)).sort((a,b)=>b.e.f-a.e.f).map(o=>o.i);
 }
 function novaTemporada(i){
- const mudou=i!==S.esc;S.ano++;S.dia=1;S.unlAll=true;S.over={};S.calM=null;S.inbox=[];
- if(mudou){S.esc=i;setupEscola();addLog(`Novo desafio: mestre da ${E().n}!`);S.onb=2;S.tab='inicio';clampAll();closeModal();save();render();return}
+ const mudou=i!==S.esc;S.ano++;S.dia=1;S.unlAll=true;S.over={};S.calM=null;S.inbox=[];S.troca=null;
+ S.cen=P(Object.keys(CENARIOS));
+ if(mudou){S.esc=i;setupEscola();addLog(`Novo desafio: mestre da ${E().n}!`);if(S.cen==='rival'){const r=S.lig.map((e,k)=>k).filter(k=>S.lig[k].g===G()&&k!==S.esc);S.rival=P(r)}S.onb=2;S.tab='inicio';clampAll();closeModal();save();render();return}
  else{NAIPES.forEach(N=>{const n=S.naipes[N.k];n.tec*=.93;n.qtd=Math.round(n.qtd*R(.85,.95));n.inst-=10});S.entros*=.5;S.bossas=[];S.samba=novoSamba();S.bpm=144;
   S.energia=90;S.moral=Math.max(S.moral,60);S.pres=C(S.pres,30,85);S.patro=[];S.rainha=null;S.marca=null;S.convites=[];S.agenda=[];S.obj=objetivo();addLog(`Nova temporada na ${E().n}.`)}
- clampAll();closeModal();iniciarTemporada();
+ clampAll();closeModal();if(S.cen==='rival'){const r=S.lig.map((e,k)=>k).filter(k=>S.lig[k].g===G()&&k!==S.esc);S.rival=P(r)}iniciarTemporada();
 }
 function demitido(){S.spd=0;const props=propostas(true);
  const ops=props.map(i=>[`Ir para ${S.lig[i].n} (${GRUPOS[S.lig[i].g]})`,()=>{S.ano--;novaTemporada(i)},'b2']);
- if(!ops.length){const k=S.lig.map((e,x)=>x).filter(x=>S.lig[x].g===2&&x!==S.esc);const j=P(k);ops.push([`Recomeçar na ${S.lig[j].n}`,()=>{S.ano--;novaTemporada(j)}])}
+ ops.push(['🏫 Ver todas as escolas',()=>{S.troca={dem:true,props,mid:true};S.trocaG=G();save();render();scrollTo(0,0)}]);
  S.hist.unshift({ano:S.ano,esc:E().n,g:G(),pos:'Demitido',bat:0,tot:0});
  modal(`<h2>🚪 Demitido!</h2><p>O presidente perdeu a paciência e te tirou do cargo no meio da temporada.</p><p>Mas o samba não para...</p>`,ops,true);}
+
+/* ================= v3: troca, testes, cenários, copa, desafios ================= */
+const COPA=49;
+const cen=k=>S.cen===k;
+const CENARIOS={
+ crise:['💸 Ano de crise','A economia apertou: a verba mensal da escola caiu 30%.'],
+ boom:['📈 Carnaval em alta','Turismo bombando: cachês de shows 40% maiores.'],
+ chuva:['🌧️ Verão chuvoso','Muita chuva: cada ensaio cansa mais a turma.'],
+ jurado:['🧐 Jurados rigorosos','Novo corpo de jurados: erros nas bossas acontecem mais e pesam mais.'],
+ tv:['📺 Transmissão nacional','Carnaval na TV aberta: fama ganha em shows e quadras +50%.'],
+ enredo:['🎼 Samba difícil','O samba exige andamento exato: errar o BPM pesa muito mais.'],
+ lei:['🛠️ Lei de incentivo','Instrumentos 30% mais baratos nesta temporada.'],
+ rival:['⚔️ Rival em ascensão','Uma escola do seu grupo contratou um mestre famoso e está bem mais forte.'],
+ escassez:['🧍 Falta de ritmistas','Muitos ritmistas foram para blocos de rua: peneiras trazem metade da gente.']};
+function notasBateria(an){const erros=[];const rig=cen('jurado')?1.6:1;
+ const jur=[0,1,2,3].map(j=>{let n=9+an.q+R(-.06,.06);
+  S.bossas.forEach(b=>{if(Math.random()<b.o*(1-b.d/100)*.07*rig){const p=r1(R(.1,.3)*(rig>1?1.3:1));n-=p;erros.push(`Jurado ${j+1}: erro na "${esc(b.nome)}" (-${f1(p)})`)}});
+  if(S.energia<35&&Math.random()<.35){n-=.1;erros.push(`Jurado ${j+1}: bateria atravessou de cansaço (-0,1)`)}
+  if(an.bpm<.5&&Math.random()<.5){n-=.1;erros.push(`Jurado ${j+1}: andamento incompatível com o samba (-0,1)`)}
+  return C(r1(n),8,10)});
+ return {jur,erros}}
+const custoTeste=()=>Math.round((1200*GM[G()]+400)*(1+(S.testes||0)*.25)/50)*50;
+function jurHtml(jur){const lo=[...jur].sort((a,b)=>a-b)[0];const li=jur.indexOf(lo);return `<div class="jur">${jur.map((n,i)=>`<div class="${i===li?'x':''}">${f1(n)}<small>Jurado ${i+1}</small></div>`).join('')}</div>`}
+function registraTeste(t){const an=analise();const r=notasBateria(an);const tot=somaQ(r.jur);S.ultTeste={dia:S.dia,m:tot/3,tot,jur:r.jur,erros:r.erros,dica:dicas(an),t};return S.ultTeste}
+function testeJurado(){const c=custoTeste();if(S.caixa<c)return toast('Verba insuficiente');S.caixa-=c;S.testes=(S.testes||0)+1;S.energia-=4;
+ const u=registraTeste('Teste com jurado');clampAll();save();render();
+ modal(`<h2>🧑‍⚖️ Teste com jurado</h2><p class="mut">Simulação do quesito bateria como se o desfile fosse hoje.</p>${jurHtml(u.jur)}<p>Total: <b>${f1(u.tot)}</b> / 30 (média ${f1(u.m)})</p>${u.erros.length?'<p class="mut">'+u.erros.join('<br>')+'</p>':''}<p class="mut">${u.dica}</p><p class="mut">No desfile a nota pode variar um pouco. Próximo teste: ${fmt(custoTeste())}.</p>`,[['Fechar',null,'b1']])}
+function copa(){
+ const outros=S.lig.map((e,i)=>({e,i})).filter(o=>o.i!==S.esc).sort(()=>Math.random()-.5).slice(0,7);
+ const L=[{n:E().n,eu:1,s:analise().q+R(-.05,.05)}].concat(outros.map(o=>({n:o.e.n,s:C(o.e.f/100*.92+R(-.07,.05),0,1)}))).sort((a,b)=>b.s-a.s);
+ const pos=L.findIndex(o=>o.eu)+1;S.st.copa=pos;
+ const pr=[0,Math.round(9000*GM[G()]+3000),Math.round(5000*GM[G()]+1500),Math.round(2500*GM[G()]+800)][pos]||0;
+ if(pos<=3){S.caixa+=pr;S.fama+=[0,6,4,2][pos];S.pres+=[0,6,3,1][pos];if(pos===1){S.tickets++;S.tot.copas=(S.tot.copas||0)+1}}else{S.fama-=1}
+ addMail('🏆 Copa de Baterias',`Resultado: ${pos}º lugar`,pos<=3?`Pódio! Prêmio de ${fmt(pr)}${pos===1?' e 1 ticket de olheiro':''}.`:'Fora do pódio desta vez.');
+ S.spd=0;modalQ(`<h2>🏆 Copa de Baterias ${S.ano}</h2><p class="mut">8 baterias de todos os grupos se enfrentaram.</p><table>${L.map((o,k)=>`<tr class="${o.eu?'eu':''}"><td>${k===0?'🥇':k===1?'🥈':k===2?'🥉':(k+1)+'º'}</td><td>${esc(o.n)}</td></tr>`).join('')}</table><p>${pos<=3?`Prêmio: <b>${fmt(pr)}</b>${pos===1?' + 🎟️':''}`:'Fora do pódio. Ensaie mais!'}</p>`,[['Continuar',null,'b1']])}
+const DPOOL=[
+ {k:'shows',t:'Faça {n} shows pagos',a:4,b:8,p:()=>S.st.shows||0},
+ {k:'quadras',t:'Visite {n} quadras',a:4,b:8,p:()=>S.st.quadras||0},
+ {k:'ensaios',t:'Faça {n} ensaios',a:24,b:32,p:()=>S.st.ensaios||0},
+ {k:'nota',t:'Tire {n} ou mais no quesito bateria',v:[29.4,29.6,29.7,29.8],p:()=>S.st.bat},
+ {k:'copa',t:'Fique no pódio da Copa de Baterias',p:()=>S.st.copa},
+ {k:'fama',t:'Ganhe {n} de fama na temporada',a:6,b:14,p:()=>Math.max(0,Math.round(S.fama-S.st.fama0))},
+ {k:'caixa',t:'Chegue ao desfile com {n} em caixa',p:()=>S.st.cx},
+ {k:'pos',t:'Termine em {n}º lugar ou melhor',p:()=>S.st.pos},
+ {k:'craque',t:'Encontre um craque Épico ou Lenda',p:()=>S.st.epico?1:0}];
+function gerarDesafios(){const pool=DPOOL.filter(x=>U('olheiro')||x.k!=='craque');return pool.sort(()=>Math.random()-.5).slice(0,3).map(x=>{
+ let n=x.v?P(x.v):x.a?RI(x.a,x.b):1;if(x.k==='caixa')n=Math.round(15000*GM[G()]/1000)*1000;if(x.k==='pos')n=Math.max(1,S.obj.pos-1);
+ return {k:x.k,n,t:x.t.replace('{n}',x.k==='caixa'?fmt(n):String(n).replace('.',','))}})}
+function desafioOk(d){const x=DPOOL.find(y=>y.k===d.k),v=x.p();if(v==null)return false;if(d.k==='copa')return v<=3;if(d.k==='pos')return v<=d.n;if(d.k==='craque')return v>=1;return v>=d.n}
+function desafioTxt(d){const x=DPOOL.find(y=>y.k===d.k),v=x.p();if(['shows','quadras','ensaios','fama'].includes(d.k))return `${Math.min(v,d.n)}/${d.n}`;if(d.k==='caixa')return S.st.cx!=null?'':`agora ${kfmt(S.caixa)}`;return desafioOk(d)?'':v==null?'no fim':'✗'}
+function cardBusca(){const b=S.busca||(S.busca={a:'geral',nv:3});const c=Math.round(b.nv*b.nv*500*(GM[G()]*.5+.5));
+ return `<div class="card"><h3>🔎 Buscar diretor sob medida</h3><p class="mut">Escolha a área e o nível. Custa uma taxa de busca e o diretor pede 25% a mais de salário.</p>
+ <div class="row wrap">${Object.keys(AREAS).map(a=>`<button class="sm ${b.a===a?'b2':''}" data-a="bA" data-p="${a}">${AREAS[a].split(' (')[0]}</button>`).join('')}</div>
+ <div class="row" style="margin-top:6px">${[1,2,3,4,5].map(n=>`<button class="sm ${b.nv===n?'b2':''}" style="flex:1" data-a="bN" data-p="${n}">${n}★</button>`).join('')}</div>
+ <button class="b1" style="width:100%;margin-top:8px" data-a="buscar" ${S.caixa<c?'disabled':''}>Buscar (${fmt(c)})</button></div>`}
+function telaTroca(){const g=S.trocaG||0;const tr=S.troca;
+ const l=S.lig.map((e,i)=>({e,i})).filter(o=>o.e.g===g).sort((a,b)=>b.e.f-a.e.f).map(({e,i})=>{const sal=e.g===0?400+e.f*25:e.g===1?250+e.f*5:0;const me=i===S.esc;
+  return `<button class="esco" data-a="irEsc" data-p="${i}" style="border-left:6px solid ${e.c1}" ${me&&tr.dem?'disabled':''}><span><b>${esc(e.n)}</b>${me?' (atual)':''}${tr.props&&tr.props.includes(i)?' 📨':''}<br><span class="mut">Força ${Math.round(e.f)} · ${sal?fmt(sal)+'/sem':'sem salário'}</span></span><span>›</span></button>`}).join('');
+ return `<div style="padding:22px 0 4px"><h2 style="margin:4px 0">🏫 Escolha sua próxima escola</h2><p class="mut">Carnaval ${S.ano+(tr.mid?0:1)} · ⭐ fama ${Math.round(S.fama)} · 📨 = fez proposta</p></div>
+ <div class="tabs">${GRUPOS.map((n,k)=>`<button class="${g===k?'on':''}" data-a="tG" data-p="${k}">${n}</button>`).join('')}</div><div class="list">${l}</div>`}
 
 /* ================= conquistas ================= */
 const CONQ=[
@@ -523,6 +591,12 @@ const ACT={
  escolher:p=>{novoJogo(+p);render();scrollTo(0,0)},
  onb:p=>{S.onb+=(+p);if(S.onb<2)S.onb=2;if(S.onb>5){iniciarTemporada();return}save();render();scrollTo(0,0)},
  trocar:()=>{S=null;ON.step=1;render()},
+ teste:()=>testeJurado(),
+ bA:p=>{S.busca.a=p;render()},
+ bN:p=>{S.busca.nv=+p;render()},
+ buscar:()=>{const b=S.busca;const c=Math.round(b.nv*b.nv*500*(GM[G()]*.5+.5));if(S.caixa<c)return toast('Verba insuficiente');S.caixa-=c;const d=novoDir(b.a,b.nv);d.sal=Math.round(d.sal*1.25);S.merc.unshift(d);toast(`🔎 Achamos ${d.nome}! Veja no mercado.`);render()},
+ tG:p=>{S.trocaG=+p;render()},
+ irEsc:p=>{const i=+p;if(S.troca.mid)S.ano--;S.troca=null;novaTemporada(i)},
  mb:p=>{const f=MB[+p];closeModal();if(f)f();else render();if($('#modal').className==='hide'&&Q.length){const x=Q.shift();modal(x[0],x[1])}},
 };
 function abrirDia(d){
@@ -534,12 +608,12 @@ function abrirDia(d){
  ops.push(['Fechar',null,'b1']);
  modal(h,ops);
 }
-function custoInst(N){return Math.round(N.u*S.naipes[N.k].qtd*(1-(S.marca?S.marca.desc/100:0)))}
+function custoInst(N){return Math.round(N.u*S.naipes[N.k].qtd*(1-(S.marca?S.marca.desc/100:0))*(cen('lei')?.7:1))}
 function custoEscolinha(){return Math.round(4000*(S.escolinha+1)*(GM[G()]*.5+.5))}
 function olheiro(tk){
  if(tk){if(S.tickets<1)return;S.tickets--}else{const c=custoOlheiro();if(S.caixa<c)return toast('Verba insuficiente');S.caixa-=c}
  S.pity++;let r=Math.random(),rr=r<.02+S.fama/5000?3:r<.12?2:r<.42?1:0;if(S.pity>=10&&rr<2)rr=2;if(rr>=2)S.pity=0;
- const N=P(NAIPES);const cr={nome:nomeP(),nk:N.k,naipe:N.n,r:rr};S.craques.push(cr);
+ if(rr>=2&&S.st)S.st.epico=1;const N=P(NAIPES);const cr={nome:nomeP(),nk:N.k,naipe:N.n,r:rr};S.craques.push(cr);
  let extra='';if(S.craques.length>12){S.craques.sort((a,b)=>b.r-a.r);const x=S.craques.pop();extra=`<p class="mut">Elenco cheio: ${esc(x.nome)} foi liberado.</p>`}
  S.tot.olheiro++;inc('olheiro');ganhaXP(6);checkConq();save();
  modal(`<h2>🕵️ O olheiro voltou...</h2><div style="text-align:center;font-size:54px" class="gl r${rr}">${['🙂','😎','🤩','👑'][rr]}</div><p style="text-align:center"><span class="pill r${rr}">${RAR[rr]}</span><br><b>${esc(cr.nome)}</b><br>${N.ic} ${N.n} · técnica +${RB[rr]}</p>${extra}<p class="mut" style="text-align:center">Épico garantido em ${10-S.pity} buscas</p>`,
@@ -563,13 +637,14 @@ function render(){
  const app=$('#app');
  if(!S){app.innerHTML=ON.step===0?telaNome():telaEscolha();return}
  const e=E();document.documentElement.style.setProperty('--c1',e.c1);document.documentElement.style.setProperty('--c2',e.c2);
+ if(S.troca){app.innerHTML=telaTroca();return}
  if(S.onb){app.innerHTML=telaOnb();return}
  const an=analise();const falta=DIAS-S.dia;
  const nm=S.inbox.filter(m=>!m.lida).length;
  const pend=nm+S.convites.length+S.missoes.filter(m=>!m.ok&&(S.sem[m.k]||0)>=m.n).length;
  let h=`<div class="hdr"><div class="esc"><div class="row sp"><b>${esc(e.n)}</b><span class="pill">${GRUPOS[e.g]}</span></div>
  <div class="row sp" style="font-size:13px;margin-top:3px"><span>📅 ${dstr(Math.min(S.dia,DIAS))}</span><span>${falta>0?'🏟️ desfile em '+falta+'d':'🏟️ HOJE!'}</span></div>${bar(S.dia/DIAS*100)}</div>
- <div class="stats"><div class="st">💰<b>${kfmt(S.caixa)}</b>verba</div><div class="st">⭐<b>${Math.round(S.fama)}</b>fama</div><div class="st">👔<b>${Math.round(S.pres)}</b>presidente</div><div class="st">🎯<b>${f1(an.est)}</b>previsão</div>
+ <div class="stats"><div class="st">💰<b>${kfmt(S.caixa)}</b>verba</div><div class="st">⭐<b>${Math.round(S.fama)}</b>fama</div><div class="st">👔<b>${Math.round(S.pres)}</b>presidente</div><div class="st">🧑‍⚖️<b>${S.ultTeste?f1(S.ultTeste.m):"?"}</b>últ. teste</div>
  <div class="st">⚡<b>${Math.round(S.energia)}</b>${bar(S.energia,S.energia<35?'r':'g')}</div><div class="st">😊<b>${Math.round(S.moral)}</b>${bar(S.moral,'g')}</div><div class="st">🤝<b>${Math.round(S.entros)}</b>${bar(S.entros,'p')}</div><div class="st">🎖️<b>Nv ${S.nv}</b>${bar(S.xp/xpNec()*100)}</div></div></div>`;
  h+=({inicio:tInicio,cal:tCal,bateria:tBateria,equipe:tEquipe,mais:tMais}[S.tab]||tInicio)(an);
  const tabs=[['inicio','🏠','Início',pend],['cal','📅','Calendário'],['bateria','🥁','Bateria'],['equipe','👔','Equipe'],['mais','☰','Mais']];
@@ -597,7 +672,7 @@ function telaOnb(){
   <p class="mut">Diretores melhores fazem os naipes evoluírem mais rápido, mas custam mais.</p></div>`+nav(1,'Ir ao mercado ›');
  if(st===4){const vag=Object.keys(AREAS).filter(a=>!S.dirs[a]).length;
   return topo+`<div class="card"><h3>📋 Mercado de diretores</h3><p>Caixa: <b>${fmt(S.caixa)}</b> · Vagas: <b>${vag}</b></p><p class="mut">Luvas de contratação = 1 semana de salário. Contratar para área ocupada substitui o atual.</p>
-  ${S.merc.map((d,i)=>`<div class="row sp" style="margin:8px 0"><div><b>${esc(d.nome)}</b> <span class="r3">${stars(d.nv)}</span><br><span class="mut">${AREAS[d.a]}${S.dirs[d.a]?' (ocupada)':''} · ${fmt(d.sal)}/sem</span></div><button class="sm b2" data-a="contratar" data-p="${i}" ${S.caixa<d.sal?'disabled':''}>Contratar</button></div>`).join('')}</div>`+nav(1,'Montar a rotina ›')}
+  ${S.merc.map((d,i)=>`<div class="row sp" style="margin:8px 0"><div><b>${esc(d.nome)}</b> <span class="r3">${stars(d.nv)}</span><br><span class="mut">${AREAS[d.a]}${S.dirs[d.a]?' (ocupada)':''} · ${fmt(d.sal)}/sem</span></div><button class="sm b2" data-a="contratar" data-p="${i}" ${S.caixa<d.sal?'disabled':''}>Contratar</button></div>`).join('')}</div>`+nav(1,'Montar a rotina ›')+cardBusca()}
  return topo+`<div class="card"><h3>📅 Rotina semanal</h3><p class="mut">Toque nos dias para escolher entre 🥁 ensaio e 😴 descanso. Ensaio evolui a bateria mas cansa. Novas atividades serão liberadas nas próximas semanas.</p>
  <div class="days">${S.rotina.map((r,i)=>`<div class="day" data-a="rot" data-p="${i}"><span>${ACOES[r][0]}</span>${SEM[i]}</div>`).join('')}</div>
  <p class="mut">Depois você pode ajustar dias específicos no Calendário.</p></div>`+nav(1,'Começar temporada 🥁');
@@ -619,7 +694,9 @@ function tInicio(an){
  h+=`<div class="card"><h3>🎯 Missões da semana ${S.bau?'🎁✔':''}</h3>${S.missoes.map((m,i)=>{const pr=Math.min(S.sem[m.k]||0,m.n),ok=pr>=m.n;
   return `<div style="margin:7px 0"><div class="row sp"><span>${m.ok?'✅':''} ${m.t}</span>${m.ok?'<span class="mut">feito</span>':ok?`<button class="sm b1" data-a="miss" data-p="${i}">Pegar</button>`:`<span class="mut">${pr}/${m.n}</span>`}</div>${bar(pr/m.n*100,'g')}<span class="mut">${fmt(m.rc)} · ${m.rx} XP</span></div>`}).join('')}
  <p class="mut">Complete todas e ganhe 🎁 1 ticket de olheiro. Renova no domingo.</p></div>`;
- h+=`<div class="card"><h3>🎯 Previsão para o desfile: ${f1(an.est)}</h3><p class="mut" style="margin:0">${dicas(an)}</p><p class="mut">Objetivo: <b>${S.obj.t}</b></p></div>`;
+ const u=S.ultTeste;
+ h+=`<div class="card"><h3>🧑‍⚖️ Teste com jurado</h3>${u?`<p style="margin:0">${u.t} em ${dcur(u.dia)}: <b>${f1(u.m)}</b> de média (${f1(u.tot)}/30)</p><p class="mut">${u.dica}</p>`:'<p class="mut">Nenhum teste nesta temporada. Sem teste, você não sabe a nota que vai tirar.</p>'}<button class="b2" style="width:100%" data-a="teste" ${S.caixa<custoTeste()?'disabled':''}>Fazer teste agora (${fmt(custoTeste())})</button><p class="mut">Objetivo: <b>${S.obj.t}</b>${S.cen?' · '+CENARIOS[S.cen][0]:''}</p></div>`;
+ if(S.desafios&&S.desafios.length)h+=`<div class="card"><h3>🏅 Desafios da temporada</h3>${S.desafios.map(dd=>`<div class="row sp" style="margin:5px 0"><span>${desafioOk(dd)?'✅':'▫️'} ${dd.t}</span><span class="mut">${desafioTxt(dd)}</span></div>`).join('')}<p class="mut">Prêmio no fim do carnaval. Cumpra os 3 e ganhe +2 🎟️.</p></div>`;
  return h;
 }
 function mesesTemp(){const r=[];for(let d=1;d<=DIAS;d++){const x=dataDia(d);const k=x.getFullYear()*12+x.getMonth();if(!r.includes(k))r.push(k)}return r}
@@ -663,7 +740,7 @@ function tEquipe(){
  Object.keys(AREAS).forEach(a=>{const d=S.dirs[a];h+=`<div class="row sp" style="margin:7px 0"><div><span class="mut">${AREAS[a]}</span><br>${d?`<b>${esc(d.nome)}</b> <span class="r3">${stars(d.nv)}</span><br><span class="mut">${fmt(d.sal)}/sem</span>`:'<span class="mut">— vago —</span>'}</div>${d?`<button class="sm bbad" data-a="demitir" data-p="${a}">Demitir</button>`:''}</div>`});
  h+=`</div><div class="card"><h3>📋 Mercado de diretores <span class="mut">(renova todo domingo)</span></h3>`;
  S.merc.forEach((d,i)=>{h+=`<div class="row sp" style="margin:7px 0"><div><b>${esc(d.nome)}</b> <span class="r3">${stars(d.nv)}</span><br><span class="mut">${AREAS[d.a]} · ${fmt(d.sal)}/sem · luvas ${fmt(d.sal*2)}</span></div><button class="sm b2" data-a="contratar" data-p="${i}">Contratar</button></div>`});
- h+='</div>';
+ h+='</div>'+cardBusca();
  if(U('olheiro'))h+=`<div class="card"><h3>🕵️ Olheiro — craques</h3><p class="mut">Craques dão bônus de técnica ao naipe e seguem você se mudar de escola.</p>
  <div class="row"><button class="b1" style="flex:1" data-a="olheiro" data-p="c">Buscar ${fmt(custoOlheiro())}</button><button class="b2" data-a="olheiro" data-p="t" ${S.tickets?'':'disabled'}>🎟️ x${S.tickets}</button></div>
  <p class="mut">Chances: Comum 58% · Raro 30% · Épico 10% · Lenda 2%. Épico garantido em ${10-S.pity}.</p>
@@ -712,6 +789,7 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='no
 function loop(){clearTimeout(T);if(S&&!S.onb&&S.spd&&$('#modal').className==='hide')stepDay();T=setTimeout(loop,S&&S.spd===2?260:750)}
 load();
 if(S&&S.v!==2)S=null;
+if(S&&!S.st){S.st={fama0:S.fama};S.desafios=[];S.testes=0}
 render();
 if(S&&!S.onb)loginDiario();
 loop();
