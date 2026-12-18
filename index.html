@@ -410,8 +410,8 @@ function desfile(){
  [0,1,2].forEach(g=>{
   res[g]=S.lig.map((e,i)=>({i,e})).filter(o=>o.e.g===g).map(({i,e})=>{
    let q=[];if(i===S.esc){const bb=(an.q-.75)*.25;q.push(jur);for(let k=1;k<9;k++)q.push([0,1,2,3].map(()=>notaQ(e.f,(k<=2?bb:bb*.3)+S.pres/2000)))}
-   else{const ef=e.f+(cen('rival')&&i===S.rival?6:0);const bq=C(ef/100*.92+R(-.06,.05),0,1);q.push([0,1,2,3].map(()=>C(r1(9+bq+R(-.06,.06)),8,10)));for(let k=1;k<9;k++)q.push([0,1,2,3].map(()=>notaQ(ef,0)))}
-   const sq=q.map(somaQ);return {i,n:e.n,q,sq,tot:r1(sq.reduce((a,b)=>a+b,0)),bat:sq[0]}}).sort((a,b)=>b.tot-a.tot||b.bat-a.bat)});
+   else{const ef=e.f+(cen('rival')&&i===S.rival?6:0);const bq=C(ef/100*.9+R(-.07,.05),0,1);q.push([0,1,2,3].map(()=>C(r1(9+bq+R(-.06,.06)),8,10)));for(let k=1;k<9;k++)q.push([0,1,2,3].map(()=>notaQ(ef,0)))}
+   const sq=q.map(somaQ);const b4=r1(q[0].reduce((a,b)=>a+b,0));return {i,n:e.n,q,sq,b4,rnd:Math.random(),tot:sq[0],bat:sq[0]}}).sort((a,b)=>b.bat-a.bat||b.b4-a.b4||a.rnd-b.rnd)});
  apur={step:0,jur,erros,res,g:G(),an};
  showApur();
 }
@@ -420,11 +420,11 @@ function showApur(){
  if(a.step<=4){
   const cells=a.jur.map((n,i)=>`<div class="${a.step>4&&i===ki?'x':''}">${i<a.step?f1(n):'?'}<small>Jurado ${i+1}</small></div>`).join('');
   const sum=a.step===4?`<p>Menor nota descartada (${f1(kept)}). Total bateria: <b>${f1(somaQ(a.jur))}</b> / 30</p>${a.erros.length?'<p class="mut">'+a.erros.join('<br>')+'</p>':'<p class="mut">Desfile limpo, sem erros! 👏</p>'}`:'';
-  modal(`<h2>📋 Apuração — Quesito Bateria</h2><p class="mut">${esc(E().n)} · ${GRUPOS[a.g]} ${S.ano}</p><div class="jur">${cells}</div>${sum}`,
+  modal(`<h2>📋 Apuração — Bateria</h2><p class="mut" style="margin:0">Só a bateria decide quem sobe, cai ou é campeã.</p><p class="mut">${esc(E().n)} · ${GRUPOS[a.g]} ${S.ano}</p><div class="jur">${cells}</div>${sum}`,
    [[a.step<4?'Abrir próxima nota 🥁':'Ver resultado final 🏆',()=>{a.step++;showApur()},'b1']],true);return}
  const L=a.res[a.g];const pos=L.findIndex(o=>o.i===S.esc)+1;
- const rows=L.map((o,k)=>`<tr class="${o.i===S.esc?'eu':''}"><td>${k+1}º</td><td>${esc(o.n)}</td><td>${f1(o.bat)}</td><td><b>${f1(o.tot)}</b></td></tr>`).join('');
- modal(`<h2>${pos===1?'🏆 CAMPEÃ!':pos+'º lugar'}</h2><p class="mut">${GRUPOS[a.g]} ${S.ano}</p><table><tr class="mut"><td></td><td>Escola</td><td>Bat.</td><td>Total</td></tr>${rows}</table>`,[['Continuar',()=>fimTemporada(pos)]],true);
+ const rows=L.map((o,k)=>`<tr class="${o.i===S.esc?'eu':''}"><td>${k+1}º</td><td>${esc(o.n)}</td><td><b>${f1(o.bat)}</b></td><td class="mut">${f1(o.b4)}</td></tr>`).join('');
+ modal(`<h2>${pos===1?'🏆 CAMPEÃ!':pos+'º lugar'}</h2><p class="mut">${GRUPOS[a.g]} ${S.ano}</p><table><tr class="mut"><td></td><td>Escola</td><td>Bateria</td><td>4 notas</td></tr>${rows}</table><p class="mut">Só a nota da bateria conta. Empate: vence a maior soma das 4 notas (sem descarte).</p>`,[['Continuar',()=>fimTemporada(pos)]],true);
 }
 function fimTemporada(pos){
  const a=apur,g=a.g,L=a.res[g],me=L.find(o=>o.i===S.esc);const n=L.length;const msgs=[];
@@ -439,7 +439,7 @@ function fimTemporada(pos){
  if(ng>g){df-=10;msgs.push('⬇️ Rebaixada para o '+GRUPOS[ng]+'.')}
  if(ng<g){df+=8;S.tot.subidas++;msgs.push('⬆️ Subiu para o '+GRUPOS[ng]+'!')}
  const bt=me.bat;if(bt>=30){df+=8;S.tot.dez++;msgs.push('💯 Gabaritou: 10 de todos os jurados!')}
- const melhor=Math.max(...L.map(o=>o.bat));if(bt>=melhor){df+=6;S.tot.melhor++;const pr=Math.round(5000*GM[g]+2000);S.bolso+=pr;msgs.push(`🏅 Prêmio Melhor Bateria do ${GRUPOS[g]}! +${fmt(pr)}`)}
+ const all=[0,1,2].flatMap(x=>a.res[x]).sort((x,y)=>y.bat-x.bat||y.b4-x.b4);if(all[0].i===S.esc){df+=6;S.tot.melhor++;const pr=Math.round(5000*GM[g]+4000);S.bolso+=pr;msgs.push(`🏅 Melhor Bateria do Carnaval de SP (todos os grupos)! +${fmt(pr)}`)}
  if((S.ident||0)>=50){df+=2;msgs.push('🎨 A batida da sua bateria virou marca registrada! (+2 fama)')}
  S.fama=C(S.fama+df,0,100);
  const okObj=pos<=S.obj.pos;S.pres+=okObj?20:-25;msgs.push(okObj?`✅ Objetivo cumprido (${S.obj.t}).`:`❌ Objetivo não cumprido (${S.obj.t}).`);
