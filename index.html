@@ -142,6 +142,9 @@ const LUG=['da Vila','da Zona Norte','do Bixiga','da Casa Verde','do Peruche','d
 const NOMESF=['Thaís','Ellen','Camila','Paola','Sabrina','Viviane','Aline','Bruna','Renata','Juliana','Larissa','Débora','Fernanda','Kelly','Jaque','Michele','Rayssa','Valéria'];
 const SOBR=['Souza','Lima','Ribeiro','Moraes','Andrade','Nogueira','Campos','Prado','Rocha','Barros','Teixeira','Vieira'];
 const RAR=['Comum','Raro','Épico','Lenda'], RB=[2,4,7,12];
+const ESTILOS={cad:['Cadenciado','g'],cima:['Pra cima','a'],trad:['Tradicional','p']};
+const AFIN={g:'Grave',p:'Padrão',a:'Aguda'};
+const PERS={surdo:'Surdos de alumínio com pele de couro',caixa:'Caixas de guerra com esteira dupla',repique:'Repiques de mão personalizados',tamborim:'Tamborins de nylon com baqueta tripla',chocalho:'Chocalhos de platinela especial',agogo:'Agogôs de 4 bocas',cuica:'Cuícas com afinação própria'};
 const BOSSAS=['Paradinha','Bossa','Convenção','Virada','Chamada','Desenho','Breque','Arranjo'];
 const BOSSAS2=['do Surdo','da Caixa','Africana','do Funk','Sertaneja','do Rock','Maracatu','do Ijexá','Relâmpago','da Comunidade','do Tamborim','Afro-paulista','da Cuíca','Eletrônica','do Coração'];
 const ENR=['Axé','Raízes','Ginga','Quilombo','Oxalá','Paulicéia','Sertão','Tambores','Orixás','Retirantes','Garoa','Periferia','Rainha Ginga','Malandragem','Fé'];
@@ -178,7 +181,7 @@ const FEAT={
  patro:[5,'🤝 Patrocínios','Empresas querem patrocinar a bateria. Veja as ofertas em Mais › Negócios.'],
  olheiro:[6,'🕵️ Olheiro de craques','Você ganhou um olheiro e 1 ticket grátis! Ele encontra ritmistas craques que dão bônus aos naipes. Veja em Equipe.'],
  rainha:[7,'👑 Rainha de bateria','A diretoria liberou a escolha da rainha de bateria. Ela traz fama e valoriza os patrocínios. Veja em Equipe.'],
- marca:[8,'🧒 Marcas e escolinha','Marcas de instrumentos podem te procurar e a escolinha de ritmistas foi liberada. Veja em Mais › Negócios.']};
+ marca:[8,'🧒 Marcas e escolinha','Marcas de instrumentos podem te procurar, a escolinha foi liberada e agora você pode personalizar instrumentos e afinações (aba Bateria).']};
 const U=f=>!!(S.unlAll||S.unl[f]);
 function acoesLib(){return ACK.filter(a=>a==='ensaio'||a==='descanso'||(a==='peneira'&&U('peneira'))||(a==='quadra'&&U('shows'))||(a==='bossa'&&U('bossas')))}
 
@@ -187,7 +190,7 @@ function novoJogo(i){
  S={v:2,nome:ON.nome||'Mestre',ano:2027,dia:1,esc:i,lig,caixa:0,bolso:3000,fama:0,xp:0,nv:1,pres:60,moral:70,energia:90,entros:35,
   naipes:{},dirs:{},merc:[],craques:[],pity:0,tickets:0,rainha:null,ofRainha:[],bossas:[],samba:null,bpm:144,
   rotina:['ensaio','descanso','ensaio','descanso','ensaio','ensaio','descanso'],over:{},
-  convites:[],agenda:[],patro:[],ofPatro:[],marca:null,ofMarca:[],escolinha:0,unl:{},unlAll:false,inbox:[],
+  convites:[],agenda:[],patro:[],ofPatro:[],marca:null,ofMarca:[],escolinha:0,unl:{},unlAll:false,inbox:[],afin:{},pers:{},ident:0,
   missoes:[],sem:{},bau:false,conq:{},hist:[],log:[],tot:{ensaios:0,shows:0,quadras:0,titulos:0,olheiro:0,dez:0,melhor:0,subidas:0},
   streak:0,ultLogin:'',tab:'inicio',sub:'negocios',spd:0,calM:null,onb:2};
  S.fama=[35,22,12][lig[i].g];
@@ -203,13 +206,13 @@ function setupEscola(){
  S.caixa=Math.round(18000*GM[e.g]);
  S.samba=novoSamba(); S.bpm=144; S.bossas=[]; S.entros=35; S.energia=90; S.moral=70; S.pres=60;
  S.rainha=null; S.patro=[]; S.ofPatro=[]; S.marca=null; S.ofMarca=[]; S.convites=[]; S.agenda=[]; S.over={};
- S.escolinha=0; S.merc=gerarMercado(8); S.ofRainha=gerarRainhas();
+ S.escolinha=0; S.afin={}; S.pers={}; S.merc=gerarMercado(8); S.ofRainha=gerarRainhas();
  S.obj=objetivo();
 }
 function novoDir(a,nv){return {nome:nomeP(),a,nv,sal:Math.round(nv*nv*160+R(0,120))}}
 function gerarMercado(n){const m=[];const ks=Object.keys(AREAS);for(let i=0;i<(n||6);i++){const r=Math.random();const nv=r<.4?1:r<.7?2:r<.88?3:r<.97?4:5;m.push(novoDir(i<6?ks[i]:P(ks),nv))}return m.sort(()=>Math.random()-.5)}
 function gerarRainhas(){return [0,1,2].map(()=>{const m=RI(1,5);return {nome:P(NOMESF)+' '+P(SOBR),m,cache:Math.round(m*m*220*(G()===0?1:.6))}})}
-function novoSamba(){const b=RI(139,149);return {nome:P(ENR)+' '+P(ENR2),bpm:b,lo:b-RI(0,3)}}
+function novoSamba(){const b=RI(139,149);return {nome:P(ENR)+' '+P(ENR2),bpm:b,lo:b-RI(0,3),est:P(Object.keys(ESTILOS))}}
 function objetivo(){const e=E();if(e.g===0){if(e.f>=88)return {t:'Ficar no Top 3',pos:3};if(e.f>=80)return {t:'Ficar no Top 6',pos:6};return {t:'Não cair (Top 12)',pos:12}}
  if(e.f>=64)return {t:'Subir de grupo (Top 2)',pos:2};return {t:'Ficar no Top 6',pos:6}}
 function iniciarTemporada(){
@@ -239,9 +242,12 @@ function analise(){
  const bpm=Math.max(0,1-Math.abs(S.bpm-S.samba.bpm)/(S.cen==='enredo'?5:8));
  const bs=C(S.bossas.reduce((a,b)=>a+b.o*b.d/100,0)/10,0,1);
  const fis=(S.energia+S.moral)/200;
- const q=.36*tec/100+.12*ins/100+.18*S.entros/100+.1*fis+.1*bpm+.14*bs;
+ const pref=ESTILOS[(S.samba&&S.samba.est)||'trad'][1];const af=S.afin||{},pe=S.pers||{};
+ const afm=NAIPES.reduce((a,N)=>{const x=af[N.k]||'p';return a+(x===pref?1:(x==='p'||pref==='p')?.5:0)},0)/NAIPES.length;
+ const npers=NAIPES.filter(N=>pe[N.k]).length;
+ const q=.36*tec/100+.12*ins/100+.18*S.entros/100+.1*fis+.1*bpm+.14*bs+.06*(afm-.5)+npers*.004+(S.ident||0)*.0003;
  const risco=S.bossas.reduce((a,b)=>a+b.o*(1-b.d/100),0);
- return {tec,ins,qt,bpm,bs,fis,q,risco,est:Math.min(10,9+q)};
+ return {tec,ins,qt,bpm,bs,fis,q,risco,afm,npers,est:Math.min(10,9+q)};
 }
 function treinar(k,eff){const N=NAIPES.find(x=>x.k===k),n=S.naipes[k];const dn=dirNv(N.a)+dirNv('geral')*.3;
  n.tec+=(.45+dn*.3)*eff*R(.6,1.3)*(1-n.tec/108);n.inst-=S.marca?.22:.35}
@@ -432,6 +438,7 @@ function fimTemporada(pos){
  if(ng<g){df+=8;S.tot.subidas++;msgs.push('⬆️ Subiu para o '+GRUPOS[ng]+'!')}
  const bt=me.bat;if(bt>=30){df+=8;S.tot.dez++;msgs.push('💯 Gabaritou: 10 de todos os jurados!')}
  const melhor=Math.max(...L.map(o=>o.bat));if(bt>=melhor){df+=6;S.tot.melhor++;const pr=Math.round(5000*GM[g]+2000);S.bolso+=pr;msgs.push(`🏅 Prêmio Melhor Bateria do ${GRUPOS[g]}! +${fmt(pr)}`)}
+ if((S.ident||0)>=50){df+=2;msgs.push('🎨 A batida da sua bateria virou marca registrada! (+2 fama)')}
  S.fama=C(S.fama+df,0,100);
  const okObj=pos<=S.obj.pos;S.pres+=okObj?20:-25;msgs.push(okObj?`✅ Objetivo cumprido (${S.obj.t}).`:`❌ Objetivo não cumprido (${S.obj.t}).`);
  ganhaXP(60+Math.max(0,(n-pos))*10);
@@ -456,8 +463,8 @@ function propostas(dem){
 function novaTemporada(i){
  const mudou=i!==S.esc;S.ano++;S.dia=1;S.unlAll=true;S.over={};S.calM=null;S.inbox=[];S.troca=null;
  S.cen=P(Object.keys(CENARIOS));
- if(mudou){S.esc=i;setupEscola();addLog(`Novo desafio: mestre da ${E().n}!`);if(S.cen==='rival'){const r=S.lig.map((e,k)=>k).filter(k=>S.lig[k].g===G()&&k!==S.esc);S.rival=P(r)}S.onb=2;S.tab='inicio';clampAll();closeModal();save();render();return}
- else{NAIPES.forEach(N=>{const n=S.naipes[N.k];n.tec*=.93;n.qtd=Math.round(n.qtd*R(.85,.95));n.inst-=10});S.entros*=.5;S.bossas=[];S.samba=novoSamba();S.bpm=144;
+ if(mudou){S.ident=Math.round((S.ident||0)*.7);S.esc=i;setupEscola();addLog(`Novo desafio: mestre da ${E().n}!`);if(S.cen==='rival'){const r=S.lig.map((e,k)=>k).filter(k=>S.lig[k].g===G()&&k!==S.esc);S.rival=P(r)}S.onb=2;S.tab='inicio';clampAll();closeModal();save();render();return}
+ else{S.ident=C((S.ident||0)+NAIPES.filter(N=>S.pers[N.k]).length*2+NAIPES.filter(N=>(S.afin[N.k]||'p')!=='p').length,0,100);NAIPES.forEach(N=>{const n=S.naipes[N.k];n.tec*=.93;n.qtd=Math.round(n.qtd*R(.85,.95));n.inst-=10});S.entros*=.5;S.bossas=[];S.samba=novoSamba();S.bpm=144;
   S.energia=90;S.moral=Math.max(S.moral,60);S.pres=C(S.pres,30,85);S.patro=[];S.rainha=null;S.marca=null;S.convites=[];S.agenda=[];S.obj=objetivo();addLog(`Nova temporada na ${E().n}.`)}
  clampAll();closeModal();if(S.cen==='rival'){const r=S.lig.map((e,k)=>k).filter(k=>S.lig[k].g===G()&&k!==S.esc);S.rival=P(r)}iniciarTemporada();
 }
@@ -537,7 +544,7 @@ const CONQ=[
  ['dez','💯 Gabarito na bateria',()=>S.tot.dez>=1],['melhor','🏅 Melhor bateria',()=>S.tot.melhor>=1],
  ['sobe','⬆️ Subiu de grupo',()=>S.tot.subidas>=1],['rico','💰 100 mil no bolso',()=>S.bolso>=100000],
  ['dirs','👔 Diretoria completa',()=>Object.keys(S.dirs).length>=6],['nv10','🎖️ Nível 10',()=>S.nv>=10],
- ['streak7','🔥 7 dias seguidos jogando',()=>S.streak>=7],['bossa5','✨ 5 bossas',()=>S.bossas.length>=5],
+ ['streak7','🔥 7 dias seguidos jogando',()=>S.streak>=7],['bossa5','✨ 5 bossas',()=>S.bossas.length>=5],['ident','🎨 Marca registrada',()=>(S.ident||0)>=80],['pers7','🛠️ Todos os naipes personalizados',()=>NAIPES.every(N=>S.pers&&S.pers[N.k])],
 ];
 function checkConq(){CONQ.forEach(([k,t,f])=>{if(!S.conq[k]&&f()){S.conq[k]=1;ganhaXP(30);toast('🏅 Conquista: '+t)}})}
 
@@ -592,6 +599,8 @@ const ACT={
  onb:p=>{S.onb+=(+p);if(S.onb<2)S.onb=2;if(S.onb>5){iniciarTemporada();return}save();render();scrollTo(0,0)},
  trocar:()=>{S=null;ON.step=1;render()},
  teste:()=>testeJurado(),
+ afin:p=>{const [k,v]=p.split(':');if((S.afin[k]||'p')===v)return;const N=NAIPES.find(x=>x.k===k);const c=custoAfin(N);if(S.caixa<c)return toast('Verba insuficiente');S.caixa-=c;S.afin[k]=v;S.ident=Math.max(0,(S.ident||0)-2);toast(`${N.ic} ${N.n}: afinação ${AFIN[v].toLowerCase()}`);render()},
+ pers:p=>{const N=NAIPES.find(x=>x.k===p);const c=custoPers(N);if(S.pers[p]||S.caixa<c)return toast('Verba insuficiente');S.caixa-=c;S.pers[p]=1;S.naipes[p].inst=C(S.naipes[p].inst+10,0,100);S.ident=C((S.ident||0)+4,0,100);ganhaXP(15);checkConq();toast(`🛠️ ${PERS[p]}!`);render()},
  bA:p=>{S.busca.a=p;render()},
  bN:p=>{S.busca.nv=+p;render()},
  buscar:()=>{const b=S.busca;const c=Math.round(b.nv*b.nv*500*(GM[G()]*.5+.5));if(S.caixa<c)return toast('Verba insuficiente');S.caixa-=c;const d=novoDir(b.a,b.nv);d.sal=Math.round(d.sal*1.25);S.merc.unshift(d);toast(`🔎 Achamos ${d.nome}! Veja no mercado.`);render()},
@@ -609,6 +618,8 @@ function abrirDia(d){
  modal(h,ops);
 }
 function custoInst(N){return Math.round(N.u*S.naipes[N.k].qtd*(1-(S.marca?S.marca.desc/100:0))*(cen('lei')?.7:1))}
+function custoAfin(N){return Math.round(custoInst(N)*.08+300)}
+function custoPers(N){return Math.round(custoInst(N)*.6+1500)}
 function custoEscolinha(){return Math.round(4000*(S.escolinha+1)*(GM[G()]*.5+.5))}
 function olheiro(tk){
  if(tk){if(S.tickets<1)return;S.tickets--}else{const c=custoOlheiro();if(S.caixa<c)return toast('Verba insuficiente');S.caixa-=c}
@@ -631,7 +642,7 @@ function closeModal(){const m=$('#modal');m.className='hide';m.innerHTML=''}
 function bar(v,c){return `<div class="bar ${c||''}"><i style="width:${C(v,0,100)}%"></i></div>`}
 function stars(n){return '★'.repeat(n)+'☆'.repeat(5-n)}
 function lock(t,f){return `<div class="card lock"><h3>🔒 ${t}</h3><p class="mut" style="margin:0">Libera na semana ${FEAT[f][0]} (${dcur((FEAT[f][0]-1)*7+1)}).</p></div>`}
-function dicas(an){const d=[];if(an.bpm<.7)d.push('O andamento não casa com o samba.');if(an.tec<65)d.push('Técnica dos naipes precisa subir.');if(an.ins<60)d.push('Instrumentos gastos.');if(S.entros<55)d.push('Falta entrosamento.');if(an.risco>4)d.push('Bossas ousadas e mal ensaiadas: risco de erro!');if(an.qt<.9)d.push('Faltam ritmistas.');if(U('bossas')&&an.bs<.3)d.push('Bossas fracas: crie/ensaie mais.');return d.length?'Dicas: '+d.join(' '):'Bateria redonda! 🔥'}
+function dicas(an){const d=[];if(an.bpm<.7)d.push('O andamento não casa com o samba.');if(an.tec<65)d.push('Técnica dos naipes precisa subir.');if(an.ins<60)d.push('Instrumentos gastos.');if(S.entros<55)d.push('Falta entrosamento.');if(an.risco>4)d.push('Bossas ousadas e mal ensaiadas: risco de erro!');if(an.qt<.9)d.push('Faltam ritmistas.');if(U('marca')&&an.afm<.6)d.push('A afinação não combina com o estilo do samba.');if(U('bossas')&&an.bs<.3)d.push('Bossas fracas: crie/ensaie mais.');return d.length?'Dicas: '+d.join(' '):'Bateria redonda! 🔥'}
 function kfmt(n){const a=Math.abs(n),s=n<0?'-':'';return s+(a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?(a/1e3).toFixed(a>=1e4?0:1)+'k':Math.round(a))}
 function render(){
  const app=$('#app');
@@ -720,13 +731,19 @@ function tCal(){
 }
 function tBateria(an){
  const sc=SC[G()];const sm=S.samba;
- let h=`<div class="card"><h3>🎼 Samba-enredo</h3><b>"${esc(sm.nome)}"</b><p class="mut">${sm.rev?`Velha guarda: <b>${sm.bpm} bpm</b>`:`O samba pede algo entre <b>${sm.lo} e ${sm.lo+4} bpm</b>`}</p>
+ let h=`<div class="card"><h3>🎼 Samba-enredo</h3><b>"${esc(sm.nome)}"</b> <span class="pill">${ESTILOS[sm.est||'trad'][0]}</span><p class="mut">${sm.rev?`Velha guarda: <b>${sm.bpm} bpm</b>`:`O samba pede algo entre <b>${sm.lo} e ${sm.lo+4} bpm</b>`}</p>
  <div class="row sp"><button data-a="bpm" data-p="-1">−</button><div style="text-align:center"><div class="big">${S.bpm} bpm</div><span class="mut">casamento ${Math.round(an.bpm*100)}%</span>${bar(an.bpm*100,an.bpm<.6?'r':'g')}</div><button data-a="bpm" data-p="1">+</button></div></div>`;
  if(U('bossas')){h+=`<div class="card"><h3>✨ Bossas e paradinhas (${S.bossas.length}/${maxBossas()})</h3>`;
   S.bossas.forEach((b,i)=>{h+=`<div style="margin:8px 0"><div class="row sp"><span><b>${esc(b.nome)}</b><br><span class="mut">Ousadia ${stars(b.o)} · domínio ${Math.round(b.d)}%</span></span><button class="sm" data-a="delBossa" data-p="${i}">🗑</button></div>${bar(b.d,b.d<50?'r':'g')}</div>`});
   if(S.bossas.length<maxBossas())h+=`<p class="mut">Criar bossa — ousadia (mais nota, mais risco):</p><div class="row">${[1,2,3,4,5].map(o=>`<button class="sm" style="flex:1" data-a="novaBossa" data-p="${o}">${o}★</button>`).join('')}</div>`;
   else h+=`<p class="mut">Suba de nível para liberar mais bossas.</p>`;
   h+=`<p class="mut">Risco atual: ${an.risco<2?'baixo 🟢':an.risco<4.5?'médio 🟡':'alto 🔴'}</p></div>`}else h+=lock('Bossas e paradinhas','bossas');
+ if(U('marca')){const st=ESTILOS[sm.est||'trad'];
+  h+=`<div class="card"><h3>🎨 Identidade da bateria</h3><p class="mut" style="margin-top:0">O samba deste ano é <b>${st[0]}</b>: pede afinação <b>${AFIN[st[1]].toLowerCase()}</b>. Instrumentos personalizados e afinações mantidas por vários anos viram sua marca registrada.</p>
+  <span class="mut">Marca registrada ${Math.round(S.ident||0)}/100 · combina com o samba ${Math.round(an.afm*100)}%</span>${bar(S.ident||0,'p')}
+  ${NAIPES.map(N=>`<div style="margin:9px 0"><div class="row sp"><b>${N.ic} ${N.n}</b>${S.pers[N.k]?'<span class="r3" style="font-size:12px">✨ personalizado</span>':`<button class="sm" data-a="pers" data-p="${N.k}">🛠️ Personalizar ${kfmt(custoPers(N))}</button>`}</div>
+   <div class="row" style="margin-top:4px">${Object.keys(AFIN).map(v=>`<button class="sm ${(S.afin[N.k]||'p')===v?'b2':''}" style="flex:1" data-a="afin" data-p="${N.k}:${v}">${AFIN[v]}</button>`).join('')}</div></div>`).join('')}
+  <p class="mut">Trocar afinação custa a partir de ${fmt(custoAfin(NAIPES[3]))} e reduz um pouco a marca registrada.</p></div>`}
  h+=`<div class="card"><h3>🥁 Naipes</h3>`;
  NAIPES.forEach(N=>{const n=S.naipes[N.k];const id=Math.round(N.id*sc);const bo=S.craques.filter(c=>c.nk===N.k).reduce((a,c)=>a+RB[c.r],0);
   h+=`<div style="margin:10px 0;padding-bottom:8px;border-bottom:1px solid #ffffff10"><div class="row sp"><b>${N.ic} ${N.n}</b><span class="mut">${n.qtd}/${id} ritmistas ${n.qtd<id*.9?'⚠️':''}</span></div>
@@ -790,6 +807,7 @@ function loop(){clearTimeout(T);if(S&&!S.onb&&S.spd&&$('#modal').className==='hi
 load();
 if(S&&S.v!==2)S=null;
 if(S&&!S.st){S.st={fama0:S.fama};S.desafios=[];S.testes=0}
+if(S&&!S.afin){S.afin={};S.pers={};S.ident=0}
 render();
 if(S&&!S.onb)loginDiario();
 loop();
