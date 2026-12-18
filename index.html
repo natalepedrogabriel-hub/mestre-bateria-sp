@@ -349,7 +349,7 @@ function semana(){
  S.moral+=(S.entros-50)/40;
  if(Object.keys(S.dirs).length>=5)S.moral+=1;
  if(U('patro')&&S.ofPatro.length<3&&Math.random()<.5)ofertaPatro();
- if(U('marca')&&!S.marca&&S.ofMarca.length<2&&Math.random()<.3)ofertaMarca();
+ if(U('marca')&&S.ofMarca.length<2&&Math.random()<(S.marca?.2:.3))ofertaMarca();
  S.merc=gerarMercado();S.ofRainha=gerarRainhas();
  S.missoes.forEach(m=>{if(!m.ok&&(S.sem[m.k]||0)>=m.n)resgatar(m)});
  S.sem={};S.bau=false;novaSemanaMissoes();
@@ -583,7 +583,10 @@ const ACT={
  semRainha:()=>{S.rainha=null;S.pres-=3;render()},
  patro:p=>{const o=S.ofPatro[+p];if(S.patro.length>=3)return toast('Máximo de 3 patrocinadores');S.patro.push(o);S.ofPatro.splice(+p,1);ganhaXP(10);toast(`🤝 Contrato com ${o.nome}`);render()},
  recPatro:p=>{S.ofPatro.splice(+p,1);render()},
- marca:p=>{const o=S.ofMarca[+p];if(S.fama<o.fm)return toast(`Precisa de ⭐${o.fm}`);S.marca=o;S.ofMarca=[];NAIPES.forEach(N=>S.naipes[N.k].inst+=o.bon);toast(`🥁 Parceria com ${o.nome}`);render()},
+ cancPatro:p=>{const o=S.patro[+p];const m=multaPatro(o);modal(`<h2>Cancelar contrato?</h2><p><b>${esc(o.nome)}</b> paga ${fmt(o.v)}/semana e ainda tem ${o.sem} semana(s).</p><p>Multa rescisória: <b>${fmt(m)}</b></p>`,[[`Cancelar e pagar ${fmt(m)}`,()=>{if(S.caixa<m)return toast('Verba insuficiente para a multa');S.caixa-=m;S.patro.splice(S.patro.indexOf(o),1);S.pres-=1;toast(`✂️ Contrato com ${o.nome} cancelado`);save();render()},'bbad'],['Manter']])},
+ recMarca:p=>{S.ofMarca.splice(+p,1);render()},
+ cancMarca:()=>{const m=multaMarca();modal(`<h2>Cancelar parceria?</h2><p>Encerrar com <b>${esc(S.marca.nome)}</b> custa uma multa de <b>${fmt(m)}</b>. Você perde o desconto e a qualidade extra.</p>`,[[`Cancelar e pagar ${fmt(m)}`,()=>{if(S.caixa<m)return toast('Verba insuficiente para a multa');S.caixa-=m;tiraMarca();toast('✂️ Parceria cancelada');save();render()},'bbad'],['Manter']])},
+ marca:p=>{const o=S.ofMarca[+p];if(S.fama<o.fm)return toast(`Precisa de ⭐${o.fm}`);if(S.marca){const m=multaMarca();if(S.caixa<m)return toast(`Precisa de ${fmt(m)} para a multa`);S.caixa-=m;tiraMarca()}S.marca=o;S.ofMarca.splice(+p,1);NAIPES.forEach(N=>S.naipes[N.k].inst=C(S.naipes[N.k].inst+o.bon,0,100));toast(`🥁 Parceria com ${o.nome}`);render()},
  escolinha:()=>{const c=custoEscolinha();if(S.escolinha>=5||S.caixa<c)return toast('Verba insuficiente');S.caixa-=c;S.escolinha++;S.pres+=3;toast('🧒 Escolinha melhorou');render()},
  invest:p=>{const v=Math.min(+p,S.bolso);if(v<=0)return;S.bolso-=v;S.caixa+=v;S.pres+=v/5000;toast(`👛→💰 ${fmt(v)}`);render()},
  reset:()=>modal('<h2>Apagar jogo?</h2><p>Todo o progresso será perdido.</p>',[['Apagar tudo',()=>{try{localStorage.removeItem(KEY)}catch(e){}S=null;ON={nome:'',step:0,g:0};render()},'bbad'],['Cancelar']]),
@@ -618,6 +621,9 @@ function abrirDia(d){
  modal(h,ops);
 }
 function custoInst(N){return Math.round(N.u*S.naipes[N.k].qtd*(1-(S.marca?S.marca.desc/100:0))*(cen('lei')?.7:1))}
+function multaPatro(o){return Math.round(o.v*Math.min(o.sem,3)*.6/10)*10}
+function multaMarca(){return Math.round((1500+S.marca.desc*120)*(GM[G()]*.6+.4)/50)*50}
+function tiraMarca(){const b=S.marca.bon;NAIPES.forEach(N=>S.naipes[N.k].inst=C(S.naipes[N.k].inst-b,0,100));S.marca=null}
 function custoAfin(N){return Math.round(custoInst(N)*.08+300)}
 function custoPers(N){return Math.round(custoInst(N)*.6+1500)}
 function custoEscolinha(){return Math.round(4000*(S.escolinha+1)*(GM[G()]*.5+.5))}
@@ -779,10 +785,10 @@ function tMais(){
 function tNegocios(){
  let h=`<div class="card"><h3>👛 Seu bolso: ${fmt(S.bolso)}</h3><p class="mut">Salário: ${salario()?fmt(salario())+'/semana':'escola não paga salário'} · Verba da escola: ${verba()?fmt(verba())+' todo dia 1º':'nenhuma'}</p>
  <p class="mut">Coloque dinheiro do próprio bolso na bateria (agrada o presidente):</p><div class="row">${[1000,5000,20000].map(v=>`<button class="sm" style="flex:1" data-a="invest" data-p="${v}" ${S.bolso<v?'disabled':''}>+${kfmt(v)}</button>`).join('')}</div></div>`;
- if(U('patro'))h+=`<div class="card"><h3>🤝 Patrocinadores (${S.patro.length}/3)</h3>${S.patro.map(p=>`<div class="row sp" style="margin:5px 0"><span><b>${esc(p.nome)}</b><br><span class="mut">${fmt(p.v)}/sem · ${p.sem} sem restantes · exige ⭐${p.fm}</span></span></div>`).join('')||'<p class="mut">Nenhum contrato.</p>'}
- ${S.ofPatro.length?'<p class="mut"><b>Ofertas:</b></p>':''}${S.ofPatro.map((p,i)=>`<div class="row sp" style="margin:5px 0"><span><b>${esc(p.nome)}</b><br><span class="mut">${fmt(p.v)}/sem · ${p.sem} semanas · exige manter ⭐${p.fm}</span></span><div class="row"><button class="sm bok" data-a="patro" data-p="${i}">✓</button><button class="sm bbad" data-a="recPatro" data-p="${i}">✕</button></div></div>`).join('')}
- <p class="mut">Se a fama cair abaixo do exigido, o contrato é rompido.</p></div>`;else h+=lock('Patrocínios','patro');
- if(U('marca')){h+=`<div class="card"><h3>🥁 Marca de instrumentos</h3>${S.marca?`<b>${esc(S.marca.nome)}</b><p class="mut">${S.marca.desc}% de desconto · +${S.marca.bon} qualidade · desgaste menor</p>`:S.ofMarca.length?S.ofMarca.map((o,i)=>`<div class="row sp" style="margin:5px 0"><span><b>${esc(o.nome)}</b><br><span class="mut">${o.desc}% desconto · +${o.bon} qualidade · exige ⭐${o.fm}</span></span><button class="sm bok" data-a="marca" data-p="${i}">Fechar</button></div>`).join(''):'<p class="mut">Nenhuma marca procurou você ainda. Aumente a fama.</p>'}</div>`;
+ if(U('patro'))h+=`<div class="card"><h3>🤝 Patrocinadores (${S.patro.length}/3)</h3>${S.patro.map((p,i)=>`<div class="row sp" style="margin:5px 0"><span><b>${esc(p.nome)}</b><br><span class="mut">${fmt(p.v)}/sem · ${p.sem} sem restantes · exige ⭐${p.fm}</span></span><button class="sm bbad" data-a="cancPatro" data-p="${i}">Cancelar</button></div>`).join('')||'<p class="mut">Nenhum contrato.</p>'}
+ ${S.ofPatro.length?'<p class="mut"><b>Ofertas:</b></p>':''}${S.ofPatro.map((p,i)=>`<div class="row sp" style="margin:5px 0"><span><b>${esc(p.nome)}</b><br><span class="mut">${fmt(p.v)}/sem · ${p.sem} semanas · exige manter ⭐${p.fm}${S.patro.length&&p.v>Math.min(...S.patro.map(x=>x.v))?' · <span style="color:var(--ok)">melhor que um atual</span>':''}</span></span><div class="row"><button class="sm bok" data-a="patro" data-p="${i}" ${S.patro.length>=3?'disabled':''}>✓</button><button class="sm bbad" data-a="recPatro" data-p="${i}">✕</button></div></div>`).join('')}
+ <p class="mut">${S.patro.length>=3?'Limite de 3 contratos: cancele um para aceitar outro. ':''}Cancelar tem multa. Se a fama cair abaixo do exigido, o contrato é rompido.</p></div>`;else h+=lock('Patrocínios','patro');
+ if(U('marca')){h+=`<div class="card"><h3>🥁 Marca de instrumentos</h3>${S.marca?`<div class="row sp"><span><b>${esc(S.marca.nome)}</b><br><span class="mut">${S.marca.desc}% de desconto · +${S.marca.bon} qualidade · desgaste menor</span></span><button class="sm bbad" data-a="cancMarca">Cancelar</button></div>`:''}${S.ofMarca.length?(S.marca?'<p class="mut"><b>Outras propostas:</b></p>':'')+S.ofMarca.map((o,i)=>`<div class="row sp" style="margin:5px 0"><span><b>${esc(o.nome)}</b><br><span class="mut">${o.desc}% desconto · +${o.bon} qualidade · exige ⭐${o.fm}${S.marca?' · troca com multa de '+fmt(multaMarca()):''}</span></span><div class="row"><button class="sm bok" data-a="marca" data-p="${i}">${S.marca?'Trocar':'Fechar'}</button><button class="sm bbad" data-a="recMarca" data-p="${i}">✕</button></div></div>`).join(''):(S.marca?'':'<p class="mut">Nenhuma marca procurou você ainda. Aumente a fama.</p>')}</div>`;
   h+=`<div class="card"><h3>🧒 Escolinha de ritmistas — nível ${S.escolinha}/5</h3><p class="mut">Forma ritmistas da comunidade toda semana. Custo semanal ${fmt(S.escolinha*350)}.</p>${S.escolinha<5?`<button class="b2" data-a="escolinha">Melhorar (${fmt(custoEscolinha())})</button>`:'<p>Nível máximo!</p>'}</div>`}
  else h+=lock('Marcas de instrumentos e escolinha','marca');
  return h;
